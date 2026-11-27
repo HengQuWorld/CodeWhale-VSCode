@@ -1184,6 +1184,44 @@ describe("inline thread attention", () => {
       approvalId: "approval-1",
       decision: "allow",
       remember: true,
+      // The conversation box keeps the grant in this thread, which is the
+      // scope every runtime before `remember_scope` understood.
+      rememberScope: "thread",
+    });
+  });
+
+  it("sends a repository-wide grant when the second box is ticked", () => {
+    // The other scope the runtime added: a standing rule for this repository,
+    // so a later call there stops asking in every conversation. It rides the
+    // same answer, with the scope naming the wider promise.
+    const { postMessages, rail, sidebar } = createHarness();
+    sidebar.setThreads([waitingThread("thread-a", "2026-09-17T00:00:00Z")]);
+    sidebar.renderThreads();
+    sidebar.showThreadAttention({
+      threadId: "thread-a",
+      approvals: [pendingApproval("approval-1")],
+      inputs: [],
+    });
+
+    const first = attentionCard(rail, "thread-a")!;
+    const repoBox = first.querySelector(".remember-repo-check")!;
+    repoBox.checked = true;
+    repoBox.dispatch("change");
+
+    // Same rebuild the sweep causes: the wider tick has to survive it too.
+    sidebar.renderThreads();
+    const card = attentionCard(rail, "thread-a")!;
+    expect(card.querySelector(".remember-repo-check")!.checked).toBe(true);
+
+    attentionButton(card, "allow").dispatch("click", { stopPropagation: () => undefined });
+    expect(postMessages).toContainEqual({
+      type: "approvalDecision",
+      approvalId: "approval-1",
+      decision: "allow",
+      // The repository box stands in for the conversation one rather than
+      // requiring both to be ticked.
+      remember: true,
+      rememberScope: "workspace",
     });
   });
 

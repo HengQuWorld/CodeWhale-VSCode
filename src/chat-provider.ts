@@ -899,7 +899,10 @@ export class ChatProvider implements vscode.WebviewViewProvider, SlashCommandCon
         await this.handleApprovalDecision(
           msg.approvalId as string,
           msg.decision as "allow" | "deny",
-          !!msg.remember
+          !!msg.remember,
+          // A client that predates the second box sends no scope, and the
+          // conversation grant is what it always asked for.
+          msg.rememberScope === "workspace" ? "workspace" : "thread"
         );
         break;
       case "userInputSelect":
@@ -9071,10 +9074,11 @@ export class ChatProvider implements vscode.WebviewViewProvider, SlashCommandCon
   private async handleApprovalDecision(
     approvalId: string,
     decision: "allow" | "deny",
-    remember = false
+    remember = false,
+    rememberScope: "thread" | "workspace" = "thread"
   ): Promise<void> {
     try {
-      await this.api.decideApproval(approvalId, decision, remember);
+      await this.api.decideApproval(approvalId, decision, remember, rememberScope);
       // `remember` is a *session grant*, and it must not move the posture.
       //
       // An earlier Runtime promoted the whole thread to Full Access on

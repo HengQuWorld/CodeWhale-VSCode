@@ -608,6 +608,14 @@ export interface EngineCommandEntry {
   /** Present on `extension` entries when the catalog was queried with a
    *  thread id — the token `POST /v1/threads/{id}/commands` requires. */
   registration_id?: string;
+  /** Set on a `user` (stored-template) command whose template the engine will
+   *  expand for a turn sent over the Runtime API: `POST
+   *  /v1/threads/{id}/turns` with `/name args` as the prompt reaches the model
+   *  as the command's instructions, with the command's own tool list narrowing
+   *  the turn. Absent — or false — on engines older than the field, which only
+   *  expand templates in the terminal, so a client that cannot read it must go
+   *  on saying the command runs there. */
+  runtime_expands?: boolean;
 }
 
 /** One configured hook, as `GET /v1/hooks` reports it — the same loader the

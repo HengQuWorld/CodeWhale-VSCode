@@ -772,6 +772,39 @@ describe("CodeWhaleApiClient - HTTP methods with mocked server", () => {
     await expect(client.decideApproval("appr-1", "allow", true)).resolves.toBeUndefined();
   });
 
+  it("decideApproval() carries remember_scope only when a grant is actually recorded", async () => {
+    const bodies: string[] = [];
+    mockHttpRequestCapturingBody(200, "", bodies);
+
+    await client.decideApproval("appr-1", "allow", true, "workspace");
+    // The scope widening the grant beyond this conversation, plus the surface
+    // answering: the runtime refuses a repository-wide rule from a caller that
+    // does not say it is an owner surface.
+    expect(JSON.parse(bodies[0])).toEqual({
+      decision: "allow",
+      remember: true,
+      client: "desktop",
+      remember_scope: "workspace",
+    });
+
+    await client.decideApproval("appr-1", "allow", false);
+    // Nothing is being remembered, and the engine refuses a scope sent with
+    // remember=false — a refusal the user would see as a failed click.
+    expect(JSON.parse(bodies[1])).toEqual({
+      decision: "allow",
+      remember: false,
+      client: "desktop",
+    });
+
+    await client.decideApproval("appr-1", "deny", true, "workspace");
+    // A denial writes no standing rule; the engine rejects that pair too.
+    expect(JSON.parse(bodies[2])).toEqual({
+      decision: "deny",
+      remember: true,
+      client: "desktop",
+    });
+  });
+
   it("listTasks() returns tasks and counts", async () => {
     const response = {
       tasks: [{ id: "task-1", status: "running", prompt_summary: "Fix", model: "", mode: "", workspace: "/tmp/workspace", created_at: "", started_at: null, ended_at: null, duration_ms: null, error: null, thread_id: null, turn_id: null }],

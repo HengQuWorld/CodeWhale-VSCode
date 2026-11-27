@@ -69,10 +69,17 @@ ${PROVIDER_PICKER_JS}
     var item = document.createElement('div');
     item.className = 'approval-item';
     item.setAttribute('data-approval-id', approvalId);
+    // The second scope the runtime added: a standing rule for the whole
+    // repository, not only this conversation. Its own box rather than a
+    // dropdown so the two grants read as two separate promises, and so ticking
+    // neither keeps the old behaviour exactly.
+    var repoRememberHtml =
+      '<label class="approval-remember"><input type="checkbox" data-approval-id="' + approvalId + '" class="remember-repo-check" /> ' + __wvEscapeHtml(__i18n.approvalRememberRepo || __i18n.approvalRemember) + '</label>';
     item.innerHTML =
       '<div class="approval-text">\\u26A0 ' + summaryText + '</div>' +
       inputHtml +
       '<label class="approval-remember"><input type="checkbox" data-approval-id="' + approvalId + '" class="remember-check" /> ' + __wvEscapeHtml(__i18n.approvalRemember) + '</label>' +
+      repoRememberHtml +
       '<div class="approval-buttons"><button class="btn-allow" data-approval-id="' + approvalId + '" data-decision="allow">' + __i18n.allow + '</button><button class="btn-deny" data-approval-id="' + approvalId + '" data-decision="deny">' + __i18n.deny + '</button></div>';
     approvalFloatEl.appendChild(item);
     // More than one approval can be outstanding and the newest is the one the

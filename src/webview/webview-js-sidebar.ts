@@ -380,7 +380,11 @@ export function getSidebarScript(_tr: WebviewTranslations): string {
           // match in DOM order would decide for the user without being asked.
           var approvalRow = approvalBtn.closest ? approvalBtn.closest('.detail-list-item') : null;
           var rememberBox = approvalRow ? approvalRow.querySelector('.remember-check[data-approval-id="' + approvalId + '"]') : null;
-          vscode.postMessage({ type: 'approvalDecision', approvalId: approvalId, decision: decision, remember: !!(rememberBox && rememberBox.checked) });
+          var rememberRepoBox = approvalRow ? approvalRow.querySelector('.remember-repo-check[data-approval-id="' + approvalId + '"]') : null;
+          var remember = !!(rememberBox && rememberBox.checked) || !!(rememberRepoBox && rememberRepoBox.checked);
+          var decisionMessage = { type: 'approvalDecision', approvalId: approvalId, decision: decision, remember: remember };
+          if (remember) decisionMessage.rememberScope = (rememberRepoBox && rememberRepoBox.checked) ? 'workspace' : 'thread';
+          vscode.postMessage(decisionMessage);
         }
         return;
       }
@@ -1171,6 +1175,9 @@ export function getSidebarScript(_tr: WebviewTranslations): string {
       // thread waits — and a rebuild replaces the whole card. Without this the
       // tick would be lost between ticking it and clicking Allow.
       remember: {},
+      // The same, for the second box: a repository-wide rule instead of one
+      // scoped to this conversation.
+      rememberRepo: {},
       // Picks already made in a multi-question request, by input id and then
       // question id. The row outlives the click (it leaves only when the last
       // question is answered), so a repaint in between has to redraw them.
@@ -1252,23 +1259,49 @@ export function getSidebarScript(_tr: WebviewTranslations): string {
       rememberLabel.appendChild(rememberBox);
       rememberLabel.appendChild(document.createTextNode(' ' + __i18n.approvalRemember));
 
+      // The second scope: a standing rule for this whole repository. Kept as
+      // its own box so the two grants stay two separate promises, and so a
+      // runtime that never heard of the field still gets the first box alone.
+      var repoLabel = document.createElement('label');
+      repoLabel.className = 'approval-remember';
+      var repoBox = document.createElement('input');
+      repoBox.type = 'checkbox';
+      repoBox.className = 'remember-repo-check';
+      repoBox.setAttribute('data-approval-id', approval.id || '');
+      repoBox.checked = !!(expandedAttention.rememberRepo && expandedAttention.rememberRepo[approval.id || '']);
+      (function(approvalId, box) {
+        box.addEventListener('change', function() {
+          if (!expandedAttention) return;
+          expandedAttention.rememberRepo[approvalId] = !!box.checked;
+        });
+      })(approval.id || '', repoBox);
+      repoLabel.appendChild(repoBox);
+      repoLabel.appendChild(document.createTextNode(' ' + (__i18n.approvalRememberRepo || __i18n.approvalRemember)));
+
       var btns = document.createElement('div');
       btns.className = 'thread-attention-buttons';
-      (function(approvalId, box) {
+      (function(approvalId, box, repoBox) {
+        function answer(decision) {
+          var remember = !!box.checked || !!repoBox.checked;
+          var message = { type: 'approvalDecision', approvalId: approvalId, decision: decision, remember: remember };
+          if (remember) message.rememberScope = repoBox.checked ? 'workspace' : 'thread';
+          vscode.postMessage(message);
+        }
         var allow = document.createElement('button');
         allow.className = 'thread-attention-btn allow';
         allow.type = 'button';
         allow.textContent = __i18n.allow;
-        allow.addEventListener('click', function(e) { e.stopPropagation(); vscode.postMessage({ type: 'approvalDecision', approvalId: approvalId, decision: 'allow', remember: !!box.checked }); });
+        allow.addEventListener('click', function(e) { e.stopPropagation(); answer('allow'); });
         var deny = document.createElement('button');
         deny.className = 'thread-attention-btn deny';
         deny.type = 'button';
         deny.textContent = __i18n.deny;
-        deny.addEventListener('click', function(e) { e.stopPropagation(); vscode.postMessage({ type: 'approvalDecision', approvalId: approvalId, decision: 'deny', remember: !!box.checked }); });
+        deny.addEventListener('click', function(e) { e.stopPropagation(); answer('deny'); });
         btns.appendChild(allow);
         btns.appendChild(deny);
-      })(approval.id || '', rememberBox);
+      })(approval.id || '', rememberBox, repoBox);
       row.appendChild(rememberLabel);
+      row.appendChild(repoLabel);
       row.appendChild(btns);
       panel.appendChild(row);
     }
@@ -4642,6 +4675,10 @@ export function getSidebarScript(_tr: WebviewTranslations): string {
           // later call the grant does not cover still asks, here and everywhere
           // else.
           html += '<label class="approval-remember"><input type="checkbox" class="remember-check" data-approval-id="' + approvalIdAttr + '" /> ' + __wvEscapeHtml(__i18n.approvalRemember) + '</label>';
+          // The repository-wide scope, offered the same way here as on the
+          // approval float: allowing with this one writes the standing rule
+          // for this repo, so a background task stops asking there too.
+          html += '<label class="approval-remember"><input type="checkbox" class="remember-repo-check" data-approval-id="' + approvalIdAttr + '" /> ' + __wvEscapeHtml(__i18n.approvalRememberRepo || __i18n.approvalRemember) + '</label>';
           html += '<div class="detail-actions">';
           html += '<button class="detail-action-btn detail-approval-action" data-approval-id="' + approvalIdAttr + '" data-decision="allow">' + __wvEscapeHtml(__i18n.allow) + '</button>';
           html += '<button class="detail-action-btn detail-approval-action" data-approval-id="' + approvalIdAttr + '" data-decision="deny">' + __wvEscapeHtml(__i18n.deny) + '</button>';

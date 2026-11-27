@@ -633,12 +633,32 @@ export class CodeWhaleApiClient {
 
   // ── Approvals ──
 
+  /** Answer one approval.
+   *
+   *  `remember` records a grant scoped to the tool and its argument class. The
+   *  runtime takes two scopes for it: `thread` keeps the grant in this
+   *  conversation (the default, and what every engine before the field
+   *  understood), `workspace` also writes a standing rule for this repository
+   *  so a later call there stops asking. The engine rejects a scope sent
+   *  without `remember`, or a workspace scope on a denial, so both are gated
+   *  here rather than left to become a 400 the user sees as a failed click.
+   *
+   *  `client` names the surface answering. It is not decoration: an approval
+   *  the engine reserved for the person (a forced prompt under Full Access) is
+   *  answered only when the caller says it is an owner surface, and writing a
+   *  repository-wide rule is gated the same way — without it the runtime
+   *  answers 403 `owner_required` and the click looks broken. `desktop` is the
+   *  honest label for a panel a person is clicking in; the bearer token this
+   *  client holds is the master token, so the runtime accepts the claim. */
   async decideApproval(
     approvalId: string,
     decision: "allow" | "deny",
-    remember = false
+    remember = false,
+    scope: "thread" | "workspace" = "thread"
   ): Promise<void> {
-    await this.post(`/v1/approvals/${approvalId}`, { decision, remember });
+    const body: Record<string, unknown> = { decision, remember, client: "desktop" };
+    if (remember && decision === "allow") body.remember_scope = scope;
+    await this.post(`/v1/approvals/${approvalId}`, body);
   }
 
   // ── User Input ──

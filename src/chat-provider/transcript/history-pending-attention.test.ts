@@ -479,7 +479,7 @@ describe("ChatProvider pending attention across a rebuild", () => {
 
     await (provider as any).handleApprovalDecision("approval-1", "allow");
 
-    expect(api.decideApproval).toHaveBeenCalledWith("approval-1", "allow", false);
+    expect(api.decideApproval).toHaveBeenCalledWith("approval-1", "allow", false, "thread");
     // The webview draws a pending request's line, and hands it to the panel,
     // from the tool call's own state. An answered one that kept saying
     // "pending" here would offer its buttons again on the next rebuild of the

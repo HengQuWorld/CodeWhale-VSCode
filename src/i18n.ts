@@ -76,6 +76,12 @@ interface Translations {
    *  thread, or a per-tool memory that outlives the conversation, would both
    *  describe something the runtime does not do. */
   approvalRemember: string;
+  /** Second box on an approval: allowing with this one records the standing
+   *  rule for this whole repository (`remember_scope: "workspace"`) instead
+   *  of only this conversation. The engine writes it into the user's
+   *  `permissions.toml` rules, so a later call in the same repo — in any
+   *  conversation — stops asking. Ticking it implies the conversation grant. */
+  approvalRememberRepo: string;
   userInputRequired: string;
   userInputAwaiting: string;
   /** Bar header when one request carries several questions: "{count}
@@ -882,7 +888,7 @@ const en: Translations = {
   turnDurationTooltip: "How long this turn took",
   sessionWorked: "worked {duration}",
   sessionWorkedTooltip: "Model work so far: finished turns plus the running one",
-  error: "Error", approvalAwaiting: "⏳ Awaiting approval...", approvalRemember: "Always allow calls like this in this conversation",
+  error: "Error", approvalAwaiting: "⏳ Awaiting approval...", approvalRemember: "Always allow calls like this in this conversation", approvalRememberRepo: "Always allow calls like this in this whole repository",
   toolInterrupted: "interrupted", toolTimedOut: "timed out", toolKilled: "killed", toolExitCode: "exit {code}",
   turnFailed: "The turn failed without a reported reason.",
   userInputRequired: "Input required",
@@ -1497,7 +1503,7 @@ const zhCn: Translations = {
   turnDurationTooltip: "本轮耗时",
   sessionWorked: "已工作 {duration}",
   sessionWorkedTooltip: "本会话的模型工作时长：已完成轮次加上当前轮次",
-  error: "错误", approvalAwaiting: "⏳ 等待审批...", approvalRemember: "在本对话中始终允许此类调用",
+  error: "错误", approvalAwaiting: "⏳ 等待审批...", approvalRemember: "在本对话中始终允许此类调用", approvalRememberRepo: "在本仓库中始终允许此类调用",
   toolInterrupted: "已中断", toolTimedOut: "已超时", toolKilled: "已终止", toolExitCode: "退出码 {code}",
   turnFailed: "本轮执行失败，引擎未给出原因。",
   userInputRequired: "需要输入",
@@ -2160,6 +2166,7 @@ export function webviewTranslations(tr: Translations) {
     toolExitCode: tr.toolExitCode,
     approvalAwaiting: tr.approvalAwaiting,
     approvalRemember: tr.approvalRemember,
+    approvalRememberRepo: tr.approvalRememberRepo,
     userInputRequired: tr.userInputRequired,
     userInputAwaiting: tr.userInputAwaiting,
     userInputQuestionsCount: tr.userInputQuestionsCount,

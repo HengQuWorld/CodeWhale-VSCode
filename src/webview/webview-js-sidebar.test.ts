@@ -106,9 +106,13 @@ describe("webview-js-sidebar.ts", () => {
     // unusable, so the box the approval float shows has to be here too.
     expect(script).toContain('class="approval-remember"');
     expect(script).toContain("__i18n.approvalRemember");
-    expect(script).toContain("remember: !!(rememberBox && rememberBox.checked)");
-    // The same box on a rail card's inline approval panel.
-    expect(script).toContain("remember: !!box.checked");
+    expect(script).toContain("var remember = !!(rememberBox && rememberBox.checked) || !!(rememberRepoBox && rememberRepoBox.checked);");
+    // The same pair of boxes on a rail card's inline approval panel.
+    expect(script).toContain("var remember = !!box.checked || !!repoBox.checked;");
+    // The repository-wide scope is a separate box on every surface, so the
+    // wider grant is never the accidental reading of the narrow one.
+    expect(script).toContain('class="remember-repo-check"');
+    expect(script).toContain("rememberScope = (rememberRepoBox && rememberRepoBox.checked) ? 'workspace' : 'thread'");
     // Read from the row it belongs to: the same approval can also be sitting on
     // a rail card, and the first match in the document would decide for the user.
     expect(script).toContain("approvalBtn.closest('.detail-list-item')");

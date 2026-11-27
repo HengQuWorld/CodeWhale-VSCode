@@ -330,6 +330,21 @@ describe("friendlyToolName", () => {
     expect(friendlyToolName("exec_shell")).toBe("Run command");
   });
 
+  it("names the tools the engine actually registers", () => {
+    // The engine's shell tool is `bash` and its file readers are `read`,
+    // `grep_files` and `read_media`; the older `exec_shell*` / `read_file`
+    // spellings survive only as aliases and in restored transcripts. Without
+    // these rows a live turn's rows read "Bash" and "Read", which is the tool
+    // name rather than what it did.
+    expect(friendlyToolName("bash")).toBe("Run command");
+    expect(friendlyToolName("read")).toBe("Read file");
+    expect(friendlyToolName("edit_file")).toBe("Edit file");
+    expect(friendlyToolName("grep_files")).toBe("Search files");
+    expect(friendlyToolName("read_media")).toBe("Read image");
+    expect(friendlyToolName("tool_search")).toBe("Search tools");
+    expect(friendlyToolName("present")).toBe("Present files");
+  });
+
   it("spaces and title-cases anything else", () => {
     expect(friendlyToolName("some_unknown_tool")).toBe("Some Unknown Tool");
   });

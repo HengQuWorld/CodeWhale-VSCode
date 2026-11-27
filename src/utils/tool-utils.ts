@@ -22,11 +22,18 @@ import {
 const FRIENDLY_TOOL_NAMES: Record<string, string> = {
   write: "Write file",
   edit: "Edit file",
+  edit_file: "Edit file",
   fim_edit: "FIM edit",
   write_file: "Write file",
+  read: "Read file",
   read_file: "Read file",
+  read_media: "Read image",
   apply_patch: "Apply patch",
   replace_text: "Replace text",
+  // The engine's shell tool is `bash`; `exec_shell*` are the older names it
+  // still accepts as aliases, and a transcript restored from an older session
+  // can still carry them.
+  bash: "Run command",
   exec_shell: "Run command",
   exec_shell_wait: "Run command (wait)",
   task_shell_wait: "Shell task",
@@ -34,6 +41,7 @@ const FRIENDLY_TOOL_NAMES: Record<string, string> = {
   list_dir: "List directory",
   search_files: "Search files",
   file_search: "Search files",
+  grep_files: "Search files",
   move_file: "Move file",
   copy_file: "Copy file",
   delete_file: "Delete file",
@@ -52,6 +60,12 @@ const FRIENDLY_TOOL_NAMES: Record<string, string> = {
   checklist_write: "Write checklist",
   validate_data: "Validate data",
   retrieve_tool_result: "Retrieve result",
+  read_mcp_resource: "Read MCP resource",
+  load_skill: "Load skill",
+  tool_search: "Search tools",
+  context_archive_search: "Search earlier context",
+  context_archive_get: "Read earlier context",
+  present: "Present files",
 };
 
 export { FRIENDLY_TOOL_NAMES };

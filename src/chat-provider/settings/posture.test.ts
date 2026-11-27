@@ -169,7 +169,9 @@ describe("ChatProvider permission posture", () => {
 
     await (provider as any).handleApprovalDecision("approval-1", "allow", true);
 
-    expect(api.decideApproval).toHaveBeenCalledWith("approval-1", "allow", true);
+    // No scope given, so the grant is the conversation one every engine
+    // before `remember_scope` understood.
+    expect(api.decideApproval).toHaveBeenCalledWith("approval-1", "allow", true, "thread");
     // The thread's own posture, and the legacy bit postureFromThread falls back
     // to when a record carries none — neither may move.
     expect((provider as any).currentThread.permission_posture).toBe("ask");
@@ -181,6 +183,19 @@ describe("ChatProvider permission posture", () => {
     expect(messagesOf(provider)).toContainEqual(
       expect.objectContaining({ type: "approvalResolved", approvalId: "approval-1" }),
     );
+  });
+
+  it("passes a repository-wide scope through to the engine", async () => {
+    // The second box on the approval cards asks for the wider grant — a
+    // standing rule for this repo, so a later call there stops asking. The
+    // engine owns what that writes; this surface only has to name it.
+    const api = makeApi();
+    const provider = makeProvider(api);
+    (provider as any).currentThread = { ...thread("agent"), permission_posture: "ask" };
+
+    await (provider as any).handleApprovalDecision("approval-1", "allow", true, "workspace");
+
+    expect(api.decideApproval).toHaveBeenCalledWith("approval-1", "allow", true, "workspace");
   });
 
   it("keeps asking after a grant, instead of dropping the request on the floor", async () => {

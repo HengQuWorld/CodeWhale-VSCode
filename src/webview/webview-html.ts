@@ -130,6 +130,12 @@ export interface WebviewTranslations {
   taskPendingInputs: string;
   taskContinueInThread: string;
   approvalRemember: string;
+  /** Second approval box: allowing with it writes the standing rule for the
+   *  whole repository rather than only this conversation. Optional so an older
+   *  caller's i18n object still typechecks; the renderer falls back to
+   *  `approvalRemember` when it is missing, which keeps the panel showing one
+   *  box instead of an unlabelled second one. */
+  approvalRememberRepo?: string;
   threadsCountPattern: string; // "{n} threads" / "{n} 个会话"
   modelLabel: string;
   workspaceLabel: string;

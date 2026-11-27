@@ -82,6 +82,7 @@ export function makeTr(overrides?: Partial<WebviewTranslations>): WebviewTransla
     taskPendingInputs: "Pending Inputs",
     taskContinueInThread: "Continue in thread",
     approvalRemember: "Always allow calls like this in this conversation",
+    approvalRememberRepo: "Always allow calls like this in this whole repository",
     threadsCountPattern: "{n} threads",
     modelLabel: "Model",
     workspaceLabel: "Workspace",

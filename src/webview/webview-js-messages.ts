@@ -1452,13 +1452,31 @@ export function getMessagesScript(_tr: WebviewTranslations): string {
 
   function decideApproval(approvalId, decision, btnEl) {
     var checkbox = null;
+    var repoBox = null;
     if (btnEl && btnEl.closest) {
       var container = btnEl.closest('.approval-item, .approval-bar');
-      if (container) checkbox = container.querySelector('.remember-check[data-approval-id="' + approvalId + '"]');
+      if (container) {
+        checkbox = container.querySelector('.remember-check[data-approval-id="' + approvalId + '"]');
+        repoBox = container.querySelector('.remember-repo-check[data-approval-id="' + approvalId + '"]');
+      }
     }
     if (!checkbox) checkbox = document.querySelector('.remember-check[data-approval-id="' + approvalId + '"]');
-    var remember = checkbox ? checkbox.checked : false;
-    vscode.postMessage({ type: 'approvalDecision', approvalId: approvalId, decision: decision, remember: remember });
+    if (!repoBox) repoBox = document.querySelector('.remember-repo-check[data-approval-id="' + approvalId + '"]');
+    var remember = !!(checkbox && checkbox.checked);
+    var repo = !!(repoBox && repoBox.checked);
+    var message = {
+      type: 'approvalDecision',
+      approvalId: approvalId,
+      decision: decision,
+      // The repository box is a grant too, so it stands in for the other one
+      // rather than requiring the user to tick both.
+      remember: remember || repo
+    };
+    // Only a remember that is actually happening carries a scope: the runtime
+    // refuses a scope sent with remember=false, and a repository rule on a
+    // denial is not a thing it accepts.
+    if (remember || repo) message.rememberScope = repo ? 'workspace' : 'thread';
+    vscode.postMessage(message);
   }
 
   // ── Clipped blocks and their single scrollable window ──

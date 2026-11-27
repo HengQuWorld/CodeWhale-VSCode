@@ -434,6 +434,7 @@ function createContext(overrides: Partial<SlashCommandContext> = {}): SlashComma
     handleRetryLastTurn: vi.fn(async () => undefined),
     handleAttachFile: vi.fn(async () => undefined),
     startNewThread: vi.fn(async () => undefined),
+    sendMessage: vi.fn(async () => undefined),
     queuedPromptsByThread: vi.fn(() => ({})),
     handleQueuePrompt: vi.fn(),
     handleRunQueuedPrompt: vi.fn(async () => undefined),
@@ -3327,6 +3328,7 @@ describe("SlashCommandHandler - Dispatcher Pattern", () => {
             throw opts.catalogError;
           })
         : vi.fn(async () => opts.catalog ?? []);
+      const sendMessage = vi.fn(async () => undefined);
       const ctx = createContext({
         api: {
           ...createContext().api,
@@ -3336,8 +3338,11 @@ describe("SlashCommandHandler - Dispatcher Pattern", () => {
         } as any,
         currentThread: (opts.currentThread ?? null) as any,
         postMessage,
+        // The composer path a `runtime_expands` template command takes, so a
+        // test can tell an executed command from one that only got a notice.
+        sendMessage,
       });
-      return { ctx, postMessage, listCommands, runThreadCommand, runBuiltinCommand };
+      return { ctx, postMessage, listCommands, runThreadCommand, runBuiltinCommand, sendMessage };
     }
 
     it("keeps the classic unknown-command error when the catalog does not know the name either", async () => {
@@ -3388,6 +3393,71 @@ describe("SlashCommandHandler - Dispatcher Pattern", () => {
       );
       expect(infoMsg).toBeDefined();
       expect(infoMsg![0].message).toContain("terminal");
+    });
+
+    it("sends a template command as a turn when the engine expands user commands", async () => {
+      // 0.10.5 taught the turn endpoint to expand `/name args` with the same
+      // template the terminal uses. The catalog says so per entry; without the
+      // flag the old notice was the only honest answer, because the literal
+      // slash-word would have reached the model instead of the template.
+      const { ctx, postMessage, sendMessage, runThreadCommand } = fallThroughContext({
+        catalog: [
+          catalogEntry({
+            name: "ship",
+            kind: "user",
+            binding: "prompt",
+            runtime_expands: true,
+          }),
+        ],
+        currentThread: { id: "thread-1", workspace: "/workspace" },
+      });
+
+      await new SlashCommandHandler(ctx).handle("/ship", "--dry-run");
+
+      expect(sendMessage).toHaveBeenCalledWith("/ship --dry-run");
+      // Not the plugin route: a user template is expanded by the engine's turn
+      // handler, not executed as an extension command.
+      expect(runThreadCommand).not.toHaveBeenCalled();
+      const notice = postMessage.mock.calls.find((c: any) =>
+        String(c[0].message).includes("CodeWhale terminal")
+      );
+      expect(notice).toBeUndefined();
+    });
+
+    it("keeps the terminal notice for an engine that cannot expand templates", async () => {
+      const { ctx, postMessage, sendMessage } = fallThroughContext({
+        // A catalog from before the field: no `runtime_expands` at all.
+        catalog: [catalogEntry({ name: "ship", kind: "user", binding: "prompt" })],
+        currentThread: { id: "thread-1", workspace: "/workspace" },
+      });
+
+      await new SlashCommandHandler(ctx).handle("/ship", "");
+
+      expect(sendMessage).not.toHaveBeenCalled();
+      const notice = postMessage.mock.calls.find((c: any) =>
+        String(c[0].message).includes("terminal")
+      );
+      expect(notice).toBeDefined();
+    });
+
+    it("refuses a template command with no conversation to send it in", async () => {
+      const { ctx, postMessage, sendMessage } = fallThroughContext({
+        catalog: [
+          catalogEntry({
+            name: "ship",
+            kind: "user",
+            binding: "prompt",
+            runtime_expands: true,
+          }),
+        ],
+        currentThread: null,
+      });
+
+      await new SlashCommandHandler(ctx).handle("/ship", "");
+
+      expect(sendMessage).not.toHaveBeenCalled();
+      const errMsg = postMessage.mock.calls.find((c: any) => c[0].type === "error");
+      expect(errMsg![0].message).toContain("open a conversation first");
     });
 
     it("says the catalog was unreachable when the engine does not answer", async () => {

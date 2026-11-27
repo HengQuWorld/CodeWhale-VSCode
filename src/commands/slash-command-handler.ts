@@ -137,6 +137,10 @@ export interface SlashCommandContext {
   /** Start the conversation a `/new` asks for — the same flow the webview's
    *  New-chat button drives (createThread + rebind + announce). */
   startNewThread(): Promise<void>;
+  /** Send a message the way the composer does — the path a stored-template
+   *  command takes when the engine expands it for a runtime turn. Queues behind
+   *  a running turn rather than starting a second one. */
+  sendMessage(text: string): Promise<void>;
   handleInterrupt(): Promise<void>;
   handleCompact(): Promise<void>;
   handleUndoLastTurn(): Promise<void>;
@@ -2843,6 +2847,28 @@ export class SlashCommandHandler {
           message: formatError(`/${entry.name} failed`, err),
         });
       }
+      return;
+    }
+
+    // user template commands: a newer engine expands `/name args` into the
+    // command's own instructions on a turn sent over the Runtime API, with the
+    // command's tool list narrowing what that turn may call. It says so per
+    // entry — `runtime_expands` — because the route predates the expansion, so
+    // an engine that lacks the field only expands templates in the terminal.
+    // Sending `/name` to such an engine would put the literal slash-word in
+    // front of the model, which is why the notice stays for those.
+    if (entry.kind === "user" && entry.runtime_expands) {
+      if (!this.ctx.currentThread) {
+        this.ctx.postMessage({
+          type: "error",
+          message: `/${entry.name} expands into a message to the model — open a conversation first.`,
+        });
+        return;
+      }
+      // Sent exactly as typed: the engine parses the leading `/name` itself and
+      // fills the template's arguments. The turn it starts names the command in
+      // its receipt, so the transcript can show which one ran.
+      await this.ctx.sendMessage(args ? `/${entry.name} ${args}` : `/${entry.name}`);
       return;
     }
 
