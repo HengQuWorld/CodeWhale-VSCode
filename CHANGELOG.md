@@ -1,10 +1,12 @@
 # Change Log
 
-## Unreleased
+## 0.10.6
 
-Everything here is client-side; no engine change is needed for it.
+Everything here is client-side and works on engine **v0.10.2**, the same floor 0.10.5 names. Two of the entries follow engine surfaces newer than that floor: a repository-wide approval rule needs engine **v0.10.3**, and running a stored-template command as a turn needs a build newer than any tagged engine release. On older engines each keeps the behaviour it had before, so nothing in this release requires an engine upgrade.
 
 ### New Features
+
+- **An approval can allow a whole repository, not only this conversation** — Answering an approval offered one box, "always allow calls like this", which kept the grant in the thread it was answered in; the same call in the next conversation asked again. The card now has a second box, **always allow calls like this in this whole repository**, which records a standing rule through the engine — background tasks in this project stop asking too. The two boxes are separate promises rather than a dropdown, and ticking neither keeps the old behaviour exactly. The panel also names itself as the surface answering the approval, which the engine requires before it will write a repository rule or answer a forced prompt.
 
 - **A parked memo can run itself when the turn ends** — A memo used to wait for a click no matter what, so a message written mid-turn sat there even when it was plainly the next thing to run. `brotherwhale.queueAutoDispatch` decides the default for new memos: on, a memo parked while a turn runs is dispatched as soon as that turn ends; off, it waits for you. The choice is recorded per memo, so a memo parked under one setting keeps it, and each row's ⚡ button flips that one memo either way. Only the memo at the head of the queue is ever dispatched automatically — a memo you kept for yourself holds the automatic one behind it, because the queue is ordered. A memo that fails to dispatch comes back to the queue with its flag intact rather than disappearing.
 
@@ -14,7 +16,13 @@ Everything here is client-side; no engine change is needed for it.
 
 - **An armed skill rides guidance and parked memos, not just new turns** — `/skill <name>` armed a skill for "the next message", but only a send consumed it: guidance sent into a running turn went out without the skill and left the chip lit for whatever message came next. An armed skill now goes with mid-turn guidance (with a closing that addresses the guidance rather than a request the model has already answered) and with a memo parked in the queue, which carries it until you run it; editing a memo gives the skill back to the composer. The bubble and the memo row name the skill, while the instruction itself stays on the wire. A skill is still one-shot.
 
+- **A stored command's template runs inside the conversation** — Typing a stored-template command in the panel used to answer with its usage and tell you to run it in a terminal, even when the engine could expand it for a turn. On an engine whose catalog marks the command `runtime_expands`, the command is now sent as the turn's message: the model receives the template's instructions, the command's own tool list narrows the turn, and `/name args` reaches the engine exactly as typed. Engines that only expand templates in the terminal still get the old notice, so the command is never sent as a bare slash-word.
+
+- **Tool rows say what a call did, not the engine's name for it** — A row used to read `Bash` or `Read`, the engine's internal tool name; it now reads **Run command**, **Read file**, **Search files** and so on. The mapping also covers the current names (`bash`, `read`, `read_media`, `grep_files`) and the newer tool surface (`load_skill`, `tool_search`, `present`), so a transcript restored from an older session and a live one name the same call the same way.
+
 ### Bug Fixes
+
+- **A forced approval under Full Access can be answered again** — An approval the engine reserved for the person — the prompt Full Access still asks before a call it considers sensitive — refused every answer from the panel, so the only way past it was the terminal. The panel now identifies itself as the surface answering, which is what the engine checks before it accepts the decision; the same claim is what lets a repository-wide rule be written at all.
 
 - **A slow cold start is waited for instead of killed at ten seconds** — Opening one large conversation after a reboot failed with "Failed to initialize: Engine failed to start within timeout" every time, and worked on the second try. The engine was healthy: on a 5GB history it announced its listener 0.2s after the extension had already given up and terminated the child, and the second open only passed because the page cache was warm. A launch now has a 60-second liveness ceiling instead of a 10-second budget — a child that exits is still reported immediately with its own error line, so a wrong path, a refused owner record or an occupied port still fails fast, and only a child that never speaks reaches the deadline. A launch that is still working says so in the output channel every five seconds. The timeout message also names what it saw: no listener ever announced (a large history still opening its store, where opening again reuses the work) or a listener announced but never answering its health check (another process holds the port), with the engine's own last line attached.
 

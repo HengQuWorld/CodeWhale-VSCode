@@ -1,6 +1,6 @@
 # CodeWhale for VS Code —— CodeWhale 代理的轻量图形前端
 
-[![Version](https://img.shields.io/badge/version-0.10.5-blue)](https://github.com/HengQuWorld/CodeWhale-VSCode)
+[![Version](https://img.shields.io/badge/version-0.10.6-blue)](https://github.com/HengQuWorld/CodeWhale-VSCode)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![CI](https://github.com/HengQuWorld/CodeWhale-VSCode/actions/workflows/ci.yml/badge.svg)](https://github.com/HengQuWorld/CodeWhale-VSCode/actions/workflows/ci.yml)
 [![Release](https://github.com/HengQuWorld/CodeWhale-VSCode/actions/workflows/release.yml/badge.svg)](https://github.com/HengQuWorld/CodeWhale-VSCode/actions/workflows/release.yml)
@@ -22,7 +22,7 @@ CodeWhale for VS Code 是 [CodeWhale](https://github.com/codewhale-hq/Codewhale)
 
 | | |
 |---|---|
-| VSIX 体积（0.10.5） | 约 620 KB |
+| VSIX 体积（0.10.6） | 约 630 KB |
 | 运行时 npm 依赖 | **零** —— 扩展自身的 TypeScript（以及用于渲染的 `marked`）都被 webpack 内联 |
 | 打包的引擎或模型 | **无** —— `codewhale` 是独立的原生二进制 |
 | 重复实现的代理逻辑 | **无** —— GUI 只是引擎本地 runtime API 之上的适配层 |
@@ -32,9 +32,9 @@ CodeWhale for VS Code 是 [CodeWhale](https://github.com/codewhale-hq/Codewhale)
 
 正因为代理的任何一部分都没有被复制进扩展，引擎可以独立发布新能力和修复，而不需要前端跟着发版。
 
-### 0.10.5 的引擎兼容性
+### 0.10.6 的引擎兼容性
 
-0.10.5 运行在引擎 **v0.10.2** 上，与 0.10.4 的底线相同，且本版本全部内容都在客户端侧：在计划行上直接编辑、把备忘的附件一并带进它创建的定时任务，以及长会话打开快数倍。三个各自有底线的面保持不变 —— 记忆面板读取的路由（与 `/memory` 的审阅命令读的是同一批 Context Lens 路由）、**MCP** 面板，以及 **Automations** 面板列出／新建／编辑所用的自动化路由，都需要引擎 **v0.10.0**（正是那个版本引入了 Context Lens 路由、MCP 管理路由——清单会带上每个服务器所属的层级、每次修改都要呈上配置 revision——以及 `/automation` 所用的自动化路由），而工作区信任横幅、会话上报自己属于哪个客户端、以及在同机上开第二个窗口或并行另一个 CodeWhale 客户端，都需要 **v0.10.2**。
+0.10.6 运行在引擎 **v0.10.2** 上，与 0.10.5 的底线相同，且本版本全部内容都在客户端侧：回合进行中按 Enter 把消息停入队列、Ctrl+Enter 去引导这一回合，备忘可以在回合结束时自动派发，审批可以一次放行整个仓库，以及冷启动会被等待，而不是在十秒时被杀掉。两项跟随了比这条底线更新的引擎面，但并不要求升级：仓库级审批规则（以及在 Full Access 下回答强制审批）需要引擎 **v0.10.3** —— 那一版起运行时才接受 `remember_scope` 和审批决定所带的客户端声明；把存储模板命令作为一回合运行，则需要比任何已发布引擎 tag 更新的构建（`runtime_expands`）。在更旧的引擎上，这两项各自保持原有行为，因此本版本不需要升级引擎。
 
 以下仍需要比任何已发布引擎 tag 更新的 Codewhale 构建：
 
@@ -42,7 +42,7 @@ CodeWhale for VS Code 是 [CodeWhale](https://github.com/codewhale-hq/Codewhale)
 
 - **收到工作区漂移通知的会话无法 undo、fork 与 retry** —— 当引擎向某个会话追加过工作区、技能或记忆的漂移通知（`<context_update>`）后，那条会话就再也切不开了：第一条通知之后的每次 undo、fork 与 retry 都以 "Cannot identify an exact saved-history boundary" 拒绝。引擎侧的修复是 [Codewhale#7234](https://github.com/codewhale-hq/Codewhale/pull/7234)，已于 2026-11-07 合并上游、尚未进入任何已发布的引擎 tag。在已发布引擎携带它之前，带漂移通知的会话保持完整；没有通知的会话切割正常。
 
-- **在输入框里执行引擎自带的命令** —— 对引擎命令目录的补全、以及 `/hooks` 与 `/jobs` 的列表，在引擎 v0.10.2 上就能用：这些路由它已经提供，`/help` 也因此跟着引擎版本走。但这个面板还不能执行它们 —— 在对话内执行插件命令或内置命令的路由尚未进入任何已发布的引擎 tag —— 因此手打的引擎命令只回答用法并说明它在哪里运行，而 v0.10.2 的命令目录里也没有插件命令可供补全。
+- **在输入框里运行存储模板命令** —— 当引擎的命令目录把某条目标记为 `runtime_expands` 时，输入 `/name args` 会把它作为这一回合的消息发出去，模型收到的则是模板里的指令，并由该命令自己的工具清单收窄这次调用；这个目录字段只存在于比任何已发布引擎 tag 更新的 Codewhale 构建里。对引擎命令目录的补全、以及 `/hooks` 与 `/jobs` 的列表，在引擎 v0.10.2 上就能用，`/help` 也因此跟着引擎版本走。在对话内执行插件命令或内置命令仍然不行 —— 这些路由尚未进入任何已发布的引擎 tag —— 因此这类命令只回答用法并说明它在哪里运行，而 v0.10.2 的命令目录里也没有插件命令可供补全。
 
 在引擎 **v0.10.1** 上，以上各项都成立，只有明确需要 **v0.10.2** 的那三项例外；特别是那里会拒绝第二个运行本扩展的 VS Code 窗口、或本扩展与 TUI 并用 —— 那个版本引入的 runtime ownership 模型在 [Codewhale#6924](https://github.com/codewhale-hq/Codewhale/pull/6924) 落地之前，只允许每台机器一个驱动客户端。
 
@@ -140,12 +140,12 @@ npx @vscode/vsce package --no-dependencies
 然后安装生成的 `.vsix`（`Extensions: Install from VSIX...`），或在终端执行：
 
 ```bash
-code --install-extension ./brotherwhale-vscode-0.10.5.vsix --force
+code --install-extension ./brotherwhale-vscode-0.10.6.vsix --force
 ```
 
 > **Trae CN 用户：** 如果 `code` 不在 `PATH` 中，使用自带的 CLI：
 > ```bash
-> "/Applications/Trae CN.app/Contents/Resources/app/bin/code" --install-extension ./brotherwhale-vscode-0.10.5.vsix --force
+> "/Applications/Trae CN.app/Contents/Resources/app/bin/code" --install-extension ./brotherwhale-vscode-0.10.6.vsix --force
 > ```
 
 **方式 C —— Open VSX：** [Open VSX](https://open-vsx.org/extension/hengquworld/brotherwhale-vscode) 面向微软生态之外的编辑器提供同样的构建 —— VSCodium，以及鸿蒙 PC 上的 CodeArts（扩展面板自带一页 Open VSX）。搜 "CodeWhale" 直接安装，不必手动装 VSIX。
@@ -331,7 +331,7 @@ codewhale serve（引擎 —— 单独安装与升级）
 
 **安装 VSIX**
 ```bash
-code --install-extension /path/to/brotherwhale-vscode-0.10.5.vsix --force
+code --install-extension /path/to/brotherwhale-vscode-0.10.6.vsix --force
 ```
 
 ## FAQ

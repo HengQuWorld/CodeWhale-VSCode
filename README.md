@@ -1,6 +1,6 @@
 # CodeWhale for VS Code — a lightweight GUI frontend for the CodeWhale agent
 
-[![Version](https://img.shields.io/badge/version-0.10.5-blue)](https://github.com/HengQuWorld/CodeWhale-VSCode)
+[![Version](https://img.shields.io/badge/version-0.10.6-blue)](https://github.com/HengQuWorld/CodeWhale-VSCode)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![CI](https://github.com/HengQuWorld/CodeWhale-VSCode/actions/workflows/ci.yml/badge.svg)](https://github.com/HengQuWorld/CodeWhale-VSCode/actions/workflows/ci.yml)
 [![Release](https://github.com/HengQuWorld/CodeWhale-VSCode/actions/workflows/release.yml/badge.svg)](https://github.com/HengQuWorld/CodeWhale-VSCode/actions/workflows/release.yml)
@@ -22,7 +22,7 @@ The split is deliberate: **the agent stays in the engine, the ergonomics stay in
 
 | | |
 |---|---|
-| VSIX size (0.10.5) | ~620 KB |
+| VSIX size (0.10.6) | ~630 KB |
 | Runtime npm dependencies | **none** — webpack inlines the extension's own TypeScript (and `marked` for rendering) |
 | Bundled engine or model | **none** — `codewhale` is a separate native binary |
 | Duplicated agent logic | **none** — the GUI is an adapter over the engine's local runtime API |
@@ -32,9 +32,9 @@ The frontend is a webview. `ChatProvider` runs in the extension host, speaks HTT
 
 Because nothing about the agent is copied into the extension, the engine can ship new capabilities and fixes without a frontend release.
 
-### Engine compatibility for 0.10.5
+### Engine compatibility for 0.10.6
 
-0.10.5 runs on engine **v0.10.2**, the same floor 0.10.4 names, and everything it ships is client-side: schedules edited in place from their row, a memo's attachments carried into the schedule it creates, and conversations that open several times faster on long histories. The three surfaces with a floor of their own are unchanged — the memory routes the panel reads (the same Context Lens routes the `/memory` review commands use), the **MCP** panel, and the automation routes the **Automations** panel lists, creates and edits all arrive with engine **v0.10.0** (the release that introduced the Context Lens routes, the MCP management routes whose listing names the layer each server belongs to and carries the configuration revision every edit presents, and the automation routes `/automation` uses), while the workspace-trust banner, the client a session reports itself as, and a second window or a second CodeWhale client on the same machine all need **v0.10.2**.
+0.10.6 runs on engine **v0.10.2**, the same floor 0.10.5 names, and everything it ships is client-side: Enter parking a message while a turn runs with Ctrl+Enter steering it, memos that can dispatch themselves when the turn ends, an approval that can allow a whole repository, and a cold start that is waited for instead of being killed at ten seconds. Two entries follow an engine surface newer than that floor without requiring it: the repository-wide approval rule — and answering a forced approval under Full Access — needs engine **v0.10.3**, which is where the runtime accepts `remember_scope` and the client claim the decision carries; running a stored-template command as a turn needs a build newer than any tagged engine release (`runtime_expands`). On an older engine each keeps the behaviour it had, so nothing in this release needs an engine upgrade.
 
 What still needs a Codewhale build newer than any tagged engine release:
 
@@ -42,7 +42,7 @@ What still needs a Codewhale build newer than any tagged engine release:
 
 - **Undo, fork and retry on conversations that received workspace drift notices** — an engine that has told a conversation about workspace, skills or memory drift (a `<context_update>` append) leaves that conversation unable to cut: every undo, fork and retry past the first notice refused with "Cannot identify an exact saved-history boundary". The engine half is [Codewhale#7234](https://github.com/codewhale-hq/Codewhale/pull/7234), merged upstream 2026-11-07 and not yet in a tagged engine release. Until a tagged engine carries it, a conversation with a drift notice keeps its turns whole; conversations without one cut normally.
 
-- **Running the engine's own commands from the composer** — completing the engine's catalog, and the `/hooks` and `/jobs` listings, work on engine v0.10.2: it serves them, and `/help` tracks the engine build. Running one through this panel does not — the routes that execute a plugin command or a builtin inside a conversation are not in any tagged engine release — so a command you type answers with its usage and names where it runs, and on v0.10.2 the catalog carries no plugin commands to complete.
+- **Running stored-template commands from the composer** — on an engine whose command catalog marks an entry `runtime_expands`, typing `/name args` sends it as the turn's message and the model receives the template's instructions with the command's tool list narrowing the call; the catalog entry only exists in a Codewhale build newer than any tagged engine release. Completing the catalog and the `/hooks` and `/jobs` listings work on engine v0.10.2, which serves them, and `/help` tracks the engine build. Executing a plugin command or a builtin inside a conversation still does not — those routes are not in any tagged engine release — so such a command answers with its usage and names where it runs, and on v0.10.2 the catalog carries no plugin commands to complete.
 
 On engine **v0.10.1** everything above holds except the three items that need **v0.10.2**; in particular a second VS Code window running this extension, or this extension beside the TUI, is refused there — the runtime ownership model that release introduced allowed one driving client per machine until [Codewhale#6924](https://github.com/codewhale-hq/Codewhale/pull/6924) landed.
 
@@ -140,12 +140,12 @@ npx @vscode/vsce package --no-dependencies
 Then install the generated `.vsix` (`Extensions: Install from VSIX...`), or from a terminal:
 
 ```bash
-code --install-extension ./brotherwhale-vscode-0.10.5.vsix --force
+code --install-extension ./brotherwhale-vscode-0.10.6.vsix --force
 ```
 
 > **Trae CN users:** if `code` is not on your `PATH`, use the bundled CLI:
 > ```bash
-> "/Applications/Trae CN.app/Contents/Resources/app/bin/code" --install-extension ./brotherwhale-vscode-0.10.5.vsix --force
+> "/Applications/Trae CN.app/Contents/Resources/app/bin/code" --install-extension ./brotherwhale-vscode-0.10.6.vsix --force
 > ```
 
 **Option C — Open VSX:** [Open VSX](https://open-vsx.org/extension/hengquworld/brotherwhale-vscode) carries the same builds for editors outside Microsoft's ecosystem — VSCodium, and CodeArts on HarmonyOS PC, whose extension panel has an Open VSX page. Search "CodeWhale" and install; no VSIX to side-load.
@@ -329,7 +329,7 @@ Reloading or closing the extension stops that window's Runtime and interrupts ac
 
 **Installing a VSIX**
 ```bash
-code --install-extension /path/to/brotherwhale-vscode-0.10.5.vsix --force
+code --install-extension /path/to/brotherwhale-vscode-0.10.6.vsix --force
 ```
 
 ## FAQ
