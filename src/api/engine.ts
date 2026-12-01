@@ -11,7 +11,25 @@ import { createHash, randomBytes } from "crypto";
 import { telemetryEnabled, telemetryEnv } from "../utils/telemetry-settings";
 import { t } from "../i18n";
 const HEALTH_TIMEOUT_MS = 3000;
-const STARTUP_TIMEOUT_MS = 10000;
+/** How long one launch may take before this window gives up on the child.
+ *
+ * This is a liveness ceiling, not a performance budget. A cold start spends
+ * most of it silently inside the Runtime's own startup — opening the store and
+ * recovering interrupted turns, which is one pass over every thread and turn
+ * record — and the engine says nothing until it holds its listener, so "no
+ * output for ten seconds" is a large history, not a hang. The budget used to
+ * be 10s, which killed a 5GB store's launch 0.2s before it announced itself
+ * (`engine.log`: 02:28:58.102Z stopped waiting, 02:28:58.268Z listening); the
+ * user saw "Failed to initialize" on the first open after every reboot and a
+ * working engine on the second, because the second had a warm page cache.
+ * Waiting too long costs a slow first open; giving up too early costs a broken
+ * one, and that one is only ever retried by hand. Keep the child's own exit and
+ * its own error line as the fast failures they already are — this deadline
+ * only catches a child that never speaks. */
+const STARTUP_TIMEOUT_MS = 60000;
+/** How often a launch that has not announced itself yet says it is still
+ * starting, so the output channel can tell "slow" from "stuck". */
+const STARTUP_PROGRESS_LOG_MS = 5000;
 const HEALTH_RETRY_INTERVAL_MS = 300;
 const isWindows = process.platform === "win32";
 
@@ -262,6 +280,32 @@ function findFreePort(): Promise<number> {
 function workspaceStoreKey(workspace: string): string {
   if (!workspace) return "no-workspace";
   return `ws-${createHash("sha256").update(workspace).digest("hex").slice(0, 16)}`;
+}
+
+function formatSeconds(ms: number): string {
+  return String(Math.max(0, Math.round(ms / 1000)));
+}
+
+/** The message a launch that ran out of liveness budget reports.
+ *
+ * A slow cold start is the ordinary cause and the one the user can act on: the
+ * store's index is rebuilt during this window, so the very next open is fast.
+ * Saying only "within timeout" made that indistinguishable from a hung child
+ * and from a listener another process had taken. */
+export function engineStartupTimeoutError(waitedMs: number, announcedPort?: number, childError = ""): Error {
+  const waited = formatSeconds(waitedMs);
+  const detail = childError ? ` Last line from the engine: ${childError}` : "";
+  if (announcedPort === undefined) {
+    return new Error(
+      `Engine failed to start within ${waited}s: it never announced a listener. ` +
+      `This is what a cold start of a large conversation history looks like — the Runtime is still opening its store and recovering interrupted turns. ` +
+      `Open the conversation again to reuse that work; if it never gets past this, check brotherwhale.enginePath.${detail}`
+    );
+  }
+  return new Error(
+    `Engine failed to start within ${waited}s: it announced port ${announcedPort} but never answered a health check on it. ` +
+    `Another process may have taken that port; open the conversation again to retry.${detail}`
+  );
 }
 
 /** A failed start reports the child's own error line: a refusal the user can act
@@ -680,13 +724,20 @@ export class CodeWhaleEngine {
       clear();
     });
     try {
-      const deadline = Date.now() + STARTUP_TIMEOUT_MS;
+      const startedAt = Date.now();
+      const deadline = startedAt + STARTUP_TIMEOUT_MS;
+      let announcedAt: number | undefined;
+      let lastProgressLog = startedAt;
       while (true) {
         this.assertCurrent(generation);
         if (spawnError) throw spawnError;
         if (this.process !== child) throw engineStartupError(childError);
         // Public health is insufficient: the owned child must enforce its token.
         if (port !== undefined) {
+          if (announcedAt === undefined) {
+            announcedAt = Date.now();
+            this.log(`Engine announced port ${port} after ${formatSeconds(announcedAt - startedAt)}s; waiting for its health answer`);
+          }
           const anonymous = await this.probe(port);
           if (anonymous?.status === 200) throw new Error("Runtime authentication is unavailable; update CodeWhale");
           if (anonymous?.status === 401) {
@@ -694,7 +745,16 @@ export class CodeWhaleEngine {
             if (authenticated?.status === 200 && Array.isArray(authenticated.body)) break;
           }
         }
-        if (Date.now() >= deadline) throw new Error("Engine failed to start within timeout");
+        // A child that dies is caught above by its own exit, with its own error
+        // line. Reaching this deadline therefore means the child is still alive
+        // and has still said nothing usable for the whole budget.
+        if (Date.now() >= deadline) {
+          throw engineStartupTimeoutError(deadline - startedAt, port, childError);
+        }
+        if (Date.now() - lastProgressLog >= STARTUP_PROGRESS_LOG_MS) {
+          lastProgressLog = Date.now();
+          this.log(`Still starting the engine (${formatSeconds(Date.now() - startedAt)}s of ${formatSeconds(deadline - startedAt)}s)${port === undefined ? "": `, announced on port ${port}`}`);
+        }
         await new Promise(resolve => setTimeout(resolve, HEALTH_RETRY_INTERVAL_MS));
       }
       this.assertCurrent(generation);

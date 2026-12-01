@@ -14,6 +14,10 @@ Everything here is client-side; no engine change is needed for it.
 
 - **An armed skill rides guidance and parked memos, not just new turns** — `/skill <name>` armed a skill for "the next message", but only a send consumed it: guidance sent into a running turn went out without the skill and left the chip lit for whatever message came next. An armed skill now goes with mid-turn guidance (with a closing that addresses the guidance rather than a request the model has already answered) and with a memo parked in the queue, which carries it until you run it; editing a memo gives the skill back to the composer. The bubble and the memo row name the skill, while the instruction itself stays on the wire. A skill is still one-shot.
 
+### Bug Fixes
+
+- **A slow cold start is waited for instead of killed at ten seconds** — Opening one large conversation after a reboot failed with "Failed to initialize: Engine failed to start within timeout" every time, and worked on the second try. The engine was healthy: on a 5GB history it announced its listener 0.2s after the extension had already given up and terminated the child, and the second open only passed because the page cache was warm. A launch now has a 60-second liveness ceiling instead of a 10-second budget — a child that exits is still reported immediately with its own error line, so a wrong path, a refused owner record or an occupied port still fails fast, and only a child that never speaks reaches the deadline. A launch that is still working says so in the output channel every five seconds. The timeout message also names what it saw: no listener ever announced (a large history still opening its store, where opening again reuses the work) or a listener announced but never answering its health check (another process holds the port), with the engine's own last line attached.
+
 ## 0.10.5
 
 Everything in this release is client-side and works on engine **v0.10.2**, the same floor 0.10.4 names; nothing here waits on an engine build. Editing a schedule uses the automation routes engine **v0.10.0** introduced, the same ones `/automation` and the create form already use.

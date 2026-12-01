@@ -5,7 +5,7 @@ import * as path from "path";
 import * as http from "http";
 import { ChildProcess, spawnSync } from "child_process";
 
-const state = vi.hoisted(() => ({ fixture: "", storage: "", workspace: "", trusted: true, mode: "normal", telemetry: true, launches: [] as any[], children: [] as any[], competing: [] as any[], competingRequests: 0 }));
+const state = vi.hoisted(() => ({ fixture: "", storage: "", workspace: "", trusted: true, mode: "normal", telemetry: true, announceDelayMs: 0, launches: [] as any[], children: [] as any[], competing: [] as any[], competingRequests: 0 }));
 vi.mock("vscode", () => ({
   env: { language: "en" },
   // The engine now prompts for window trust when it refuses to start in a
@@ -39,7 +39,7 @@ vi.mock("child_process", async (importOriginal) => {
       competing.listen(Number(args.at(-1)), "127.0.0.1");
       state.competing.push(competing);
     }
-    const child = real.spawn(process.execPath, [state.fixture, ...args], { ...options, env: { ...options.env, FIXTURE_MODE: state.mode, FIXTURE_STORAGE: state.storage } });
+    const child = real.spawn(process.execPath, [state.fixture, ...args], { ...options, env: { ...options.env, FIXTURE_MODE: state.mode, FIXTURE_STORAGE: state.storage, FIXTURE_ANNOUNCE_DELAY_MS: String(state.announceDelayMs) } });
     state.children.push(child);
     return child;
   } };
@@ -105,11 +105,16 @@ else {
      const timer = setInterval(() => {
        if (fs.existsSync(path.join(storage, 'announce'))) { clearInterval(timer); announce(); }
      }, 5);
-   } else announce();
+   } else {
+     // A cold start of a real store binds its listener late and prints nothing
+     // until then; the delay reproduces exactly that silence.
+     const delay = Number(process.env.FIXTURE_ANNOUNCE_DELAY_MS || '0');
+     if (delay > 0) setTimeout(announce, delay); else announce();
+   }
  });
 }
 `);
-  state.trusted = true; state.mode = "normal"; state.telemetry = true; state.launches = []; state.children = []; state.competing = []; state.competingRequests = 0; engines = [];
+  state.trusted = true; state.mode = "normal"; state.telemetry = true; state.announceDelayMs = 0; state.launches = []; state.children = []; state.competing = []; state.competingRequests = 0; engines = [];
   previousCodeWhaleHome = process.env.CODEWHALE_HOME;
   codeWhaleHome = path.join(root, "codewhale-home");
   fs.mkdirSync(path.join(codeWhaleHome, "run"), { recursive: true });
@@ -203,6 +208,22 @@ describe("owned Runtime lifecycle", () => {
     expect(item.isRunning).toBe(true);
     expect(fs.readFileSync(path.join(state.storage, "requests"), "utf8")).toContain("request");
   });
+
+  it("keeps waiting for a cold start that outlasts the old ten-second budget", async () => {
+    // The real failure: a 5GB store's first open after a reboot spends more than
+    // ten seconds inside the Runtime, silent, and the old 10s budget SIGTERMed
+    // the child 0.2s before it announced itself. Nothing else in this suite
+    // covers "slow but healthy", and without this wait a regression to a short
+    // budget would pass every other test here.
+    state.announceDelayMs = 11000;
+    const { item, logs } = engine();
+    await item.ensureRunning();
+    expect(item.isRunning).toBe(true);
+    expect(item.port).toBe(Number(state.launches.at(-1)!.args.at(-1)));
+    // A launch this slow has to say so, or the user sees a frozen panel.
+    expect(logs.join("\n")).toContain("Still starting the engine");
+    expect(logs.join("\n")).toContain("Engine announced port");
+  }, 30000);
 
   it("ignores stale and legacy port files without contacting their listener", async () => {
     let requests = 0;
