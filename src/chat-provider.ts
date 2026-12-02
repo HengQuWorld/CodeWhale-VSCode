@@ -38,7 +38,7 @@ import { MemoryController } from "./chat-provider/memory";
 import { FleetController } from "./chat-provider/fleet";
 import { getWebviewHtml } from "./webview/webview-html";
 import { renderMarkdown } from "./utils/markdown";
-import { finalizeAssistantMessage, turnDurationMs, turnStartedAtMs } from "./utils/event-helpers";
+import { finalizeAssistantMessage, turnDurationMs, turnInstantMs, turnStartedAtMs } from "./utils/event-helpers";
 import { formatCostAmount, resolveCostCurrency } from "./utils/cost-calculator";
 import {
   MODE_LABELS,
@@ -2187,6 +2187,12 @@ export class ChatProvider implements vscode.WebviewViewProvider, SlashCommandCon
               // transcript says how long the answer took without asking the
               // engine for a second read.
               this.messages[mi].durationMs = turnDurationMs(turn);
+              // …and when it ended, which is the other half of the timeline:
+              // the length says how much work, the stamp says when. The turn is
+              // settled here, so `ended_at` is the engine's own instant; a
+              // record that lacks it falls back to the bubble's own timestamp
+              // rather than inventing "now" for an old answer.
+              this.messages[mi].completedAt = turnInstantMs(turn.ended_at) ?? this.messages[mi].timestamp;
               break;
             }
           }
@@ -9758,6 +9764,11 @@ export class ChatProvider implements vscode.WebviewViewProvider, SlashCommandCon
           // so a later re-render draws the same line the finalize message
           // just drew (the same rule `branchTurnId` follows).
           lastMsg.durationMs = turnDuration ?? lastMsg.durationMs;
+          // The instant the answer finished, from the engine's own
+          // `TurnRecord.ended_at`. A runtime that recovered the turn before it
+          // could publish one has no record to read, and this client just saw
+          // the ending — so now is the honest fallback, not an absent stamp.
+          lastMsg.completedAt = turnInstantMs(pl.turn?.ended_at) ?? Date.now();
           // TUI parity (flush_active_cell): a streaming placeholder that
           // never received output (steer raced the turn end, or the model
           // returned nothing) is discarded, not finalized as an empty
@@ -9796,6 +9807,10 @@ export class ChatProvider implements vscode.WebviewViewProvider, SlashCommandCon
                 // answer. Carried in the payload because the live bubble is
                 // updated from this message, not re-read from `this.messages`.
                 durationMs: lastMsg.durationMs,
+                // When it finished, beside how long it took. The meta line under
+                // the answer draws both, so the transcript reads as a timeline
+                // (12:41 → 12:44) rather than a list of lengths.
+                completedAt: lastMsg.completedAt,
                 // The session's finished work, now including this turn: the
                 // clock under the answer stops with this message, so the
                 // session reading must not wait for a stats round trip to

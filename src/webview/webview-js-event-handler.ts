@@ -2012,14 +2012,16 @@ ${PROVIDER_PICKER_JS}
         if (msgBodyEl) {
           msgBodyEl.querySelectorAll('.content.streaming-indicator').forEach(function(el) { el.classList.remove('streaming-indicator'); });
         }
-        if (msg.usage || typeof msg.durationMs === 'number') {
+        if (msg.usage || typeof msg.durationMs === 'number' || typeof msg.completedAt === 'number') {
           var msgEl = document.getElementById('msg-' + msg.messageId);
           if (msgEl && window.__wvMessages.renderTurnMeta) {
             // Duration and tokens share the line under the answer, drawn by
             // the messages module so this bubble reads the same as one rebuilt
-            // from history.
+            // from history. The completion stamp closes that line: the turn's
+            // length says how long it took, the stamp says when it ended.
             window.__wvMessages.renderTurnMeta(msgEl, {
               durationMs: msg.durationMs,
+              completedAt: msg.completedAt,
               usage: msg.usage,
             });
           }

@@ -63,6 +63,28 @@ export function getUtilitiesScript(tr: WebviewTranslations): string {
     return seconds + 's';
   };
 
+  /** When a finished turn ended — a date *and* a clock time, because the
+   *  duration beside it says how long the work took but not when it happened.
+   *  The transcript's timeline is these stamps plus the lengths between them.
+   *  An absent or unparseable instant formats to '' and the caller draws
+   *  nothing, the same contract the elapsed formatter keeps. */
+  window.__wvFormatCompletedAt = function(ms) {
+    if (typeof ms !== 'number' || !isFinite(ms) || ms <= 0) return '';
+    var d = new Date(ms);
+    if (isNaN(d.getTime())) return '';
+    var month = d.getMonth() + 1, day = d.getDate();
+    var hh = d.getHours(), mm = d.getMinutes();
+    if (__locale === 'zh-cn') {
+      return d.getFullYear() + '-' + __wvPad2(month) + '-' + __wvPad2(day) +
+        ' ' + __wvPad2(hh) + ':' + __wvPad2(mm);
+    }
+    var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+                  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    var hour12 = hh % 12 || 12;
+    return months[d.getMonth()] + ' ' + day + ', ' + d.getFullYear() +
+      ', ' + hour12 + ':' + __wvPad2(mm) + (hh < 12 ? ' AM' : ' PM');
+  };
+
   // ── Backdrop dismissal for the modal overlays ──
   // Every overlay here closes when the dimmed area behind its panel is clicked.
   // The click's own target cannot tell such a click from a press that merely

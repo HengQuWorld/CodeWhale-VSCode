@@ -49,6 +49,11 @@ interface Translations {
   turnElapsedTitle: string;
   /** Tooltip on a finished answer's duration reading. */
   turnDurationTooltip: string;
+  /** The completion stamp on a finished answer's meta line; `{time}` is a
+   *  local date and clock time, filled in by the webview. */
+  turnCompletedAt: string;
+  /** Tooltip on that completion stamp. */
+  turnCompletedAtTooltip: string;
   /** Status bar's session total: model work across finished turns, plus the
    *  running turn. `{duration}` is filled in by the webview. */
   sessionWorked: string;
@@ -886,6 +891,8 @@ const en: Translations = {
   thinking: "Thinking...", streaming: "Streaming...", processing: "Processing...",
   turnElapsedTitle: "This turn has been running for {duration}",
   turnDurationTooltip: "How long this turn took",
+  turnCompletedAt: "finished {time}",
+  turnCompletedAtTooltip: "When this turn finished",
   sessionWorked: "worked {duration}",
   sessionWorkedTooltip: "Model work so far: finished turns plus the running one",
   error: "Error", approvalAwaiting: "⏳ Awaiting approval...", approvalRemember: "Always allow calls like this in this conversation", approvalRememberRepo: "Always allow calls like this in this whole repository",
@@ -1501,6 +1508,8 @@ const zhCn: Translations = {
   thinking: "思考中...", streaming: "输出中...", processing: "处理中...",
   turnElapsedTitle: "本轮已运行 {duration}",
   turnDurationTooltip: "本轮耗时",
+  turnCompletedAt: "完成于 {time}",
+  turnCompletedAtTooltip: "本轮的完成时间",
   sessionWorked: "已工作 {duration}",
   sessionWorkedTooltip: "本会话的模型工作时长：已完成轮次加上当前轮次",
   error: "错误", approvalAwaiting: "⏳ 等待审批...", approvalRemember: "在本对话中始终允许此类调用", approvalRememberRepo: "在本仓库中始终允许此类调用",
@@ -2157,6 +2166,8 @@ export function webviewTranslations(tr: Translations) {
     processing: tr.processing,
     turnElapsedTitle: tr.turnElapsedTitle,
     turnDurationTooltip: tr.turnDurationTooltip,
+    turnCompletedAt: tr.turnCompletedAt,
+    turnCompletedAtTooltip: tr.turnCompletedAtTooltip,
     sessionWorked: tr.sessionWorked,
     sessionWorkedTooltip: tr.sessionWorkedTooltip,
     error: tr.error,

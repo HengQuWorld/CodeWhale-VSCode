@@ -1914,6 +1914,26 @@ describe("renderTurnMeta", () => {
     expect(metaFor({ id: "m4", durationMs: -5, usage: { input_tokens: 1, output_tokens: 1 } })?.textContent)
       .toBe("\u21911 \u21931");
   });
+
+  it("closes the line with when the turn finished", () => {
+    // A date and a clock time, not just a length: this is what places the
+    // answer on the conversation's timeline.
+    const meta = metaFor({
+      id: "m5",
+      durationMs: 192000,
+      completedAt: new Date(2026, 11, 2, 14, 3).getTime(),
+      usage: { input_tokens: 1200, output_tokens: 340 },
+    });
+
+    expect(meta?.textContent).toContain("\u2713 finished Dec 2, 2026, 2:03 PM");
+    expect(meta?.getAttribute("title")).toBe("When this turn finished");
+  });
+
+  it("draws the completion stamp even when the engine timed no turn", () => {
+    const meta = metaFor({ id: "m6", completedAt: new Date(2026, 11, 2, 9, 5).getTime() });
+
+    expect(meta?.textContent).toBe("\u2713 finished Dec 2, 2026, 9:05 AM");
+  });
 });
 
 describe("pinned turn prompt", () => {

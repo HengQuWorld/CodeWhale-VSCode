@@ -47,6 +47,8 @@ export function makeTr(overrides?: Partial<WebviewTranslations>): WebviewTransla
     processing: "Processing...",
     turnElapsedTitle: "This turn has been running for {duration}",
     turnDurationTooltip: "How long this turn took",
+    turnCompletedAt: "finished {time}",
+    turnCompletedAtTooltip: "When this turn finished",
     sessionWorked: "worked {duration}",
     sessionWorkedTooltip: "Model work so far: finished turns plus the running one",
     error: "Error",

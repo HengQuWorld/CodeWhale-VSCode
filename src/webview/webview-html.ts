@@ -90,6 +90,10 @@ export interface WebviewTranslations {
    *  answer; both are formatted and filled in by the webview. */
   turnElapsedTitle: string;
   turnDurationTooltip: string;
+  /** Completion stamp on the meta line under a finished answer; `{time}` is a
+   *  local date and clock time formatted by the webview. */
+  turnCompletedAt: string;
+  turnCompletedAtTooltip: string;
   sessionWorked: string;
   sessionWorkedTooltip: string;
   error: string;

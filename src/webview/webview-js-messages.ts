@@ -1065,9 +1065,15 @@ export function getMessagesScript(_tr: WebviewTranslations): string {
     var tokens = msg.usage
       ? '\u2191' + (msg.usage.input_tokens || 0) + ' \u2193' + (msg.usage.output_tokens || 0)
       : '';
+    var completedAt = (typeof msg.completedAt === 'number' && window.__wvFormatCompletedAt)
+      ? window.__wvFormatCompletedAt(msg.completedAt)
+      : '';
     var parts = [];
     if (duration) parts.push('\u23F1 ' + duration);
     if (tokens) parts.push(tokens);
+    // The end of the turn, said as a date and a clock time. The length alone
+    // cannot place an answer in the conversation's timeline; this stamp can.
+    if (completedAt) parts.push('\u2713 ' + __i18n.turnCompletedAt.replace('{time}', completedAt));
     if (parts.length === 0) return;
     var el = container.querySelector('.usage-info');
     if (!el) {
@@ -1076,7 +1082,9 @@ export function getMessagesScript(_tr: WebviewTranslations): string {
       container.appendChild(el);
     }
     el.textContent = parts.join(' \u00B7 ');
-    if (duration) {
+    if (completedAt) {
+      el.setAttribute('title', __i18n.turnCompletedAtTooltip);
+    } else if (duration) {
       el.setAttribute('title', __i18n.turnDurationTooltip);
     } else {
       el.removeAttribute('title');

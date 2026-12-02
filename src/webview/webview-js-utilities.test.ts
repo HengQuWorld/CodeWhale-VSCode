@@ -215,3 +215,36 @@ describe("__wvFormatElapsed", () => {
     expect(format("120" as any)).toBe("");
   });
 });
+
+describe("__wvFormatCompletedAt", () => {
+  function runUtilities(locale: string): any {
+    const windowObj: Record<string, any> = {};
+    vm.runInContext(
+      getUtilitiesScript(makeTr({ locale })),
+      vm.createContext({ window: windowObj }),
+    );
+    return windowObj;
+  }
+
+  it("states a settled turn's date and clock time, not just its length", () => {
+    const at = new Date(2026, 11, 2, 14, 3).getTime();
+    expect(runUtilities("zh-cn").__wvFormatCompletedAt(at)).toBe("2026-12-02 14:03");
+    expect(runUtilities("en").__wvFormatCompletedAt(at)).toBe("Dec 2, 2026, 2:03 PM");
+  });
+
+  it("keeps midnight and noon on the right side of the clock", () => {
+    expect(runUtilities("en").__wvFormatCompletedAt(new Date(2026, 0, 1, 0, 5).getTime()))
+      .toBe("Jan 1, 2026, 12:05 AM");
+    expect(runUtilities("en").__wvFormatCompletedAt(new Date(2026, 0, 1, 12, 0).getTime()))
+      .toBe("Jan 1, 2026, 12:00 PM");
+  });
+
+  it("answers nothing for an instant it cannot read", () => {
+    const format = runUtilities("en").__wvFormatCompletedAt;
+    expect(format(undefined)).toBe("");
+    expect(format(null)).toBe("");
+    expect(format(0)).toBe("");
+    expect(format(Number.NaN)).toBe("");
+    expect(format("2026-12-02" as any)).toBe("");
+  });
+});

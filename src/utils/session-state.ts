@@ -210,6 +210,16 @@ export interface ChatMessage {
    *  still runs (the status bar's clock ticks then) and for turns the engine
    *  never timed (queued, recovered, or a runtime older than the field). */
   durationMs?: number;
+  /** When the turn this bubble closes finished, in epoch ms — the engine's own
+   *  `TurnRecord.ended_at`.
+   *
+   *  Stamped beside `durationMs` so the meta line can close the turn with a
+   *  date and a clock time, not merely a length: "3m12s" says how much work
+   *  happened but not *when*, and a session's timeline needs both. Absent for
+   *  turns the engine never ended on record (queued, recovered, or a runtime
+   *  older than the field) and for transcripts rebuilt from a saved session,
+   *  which stores messages rather than turn records. */
+  completedAt?: number;
   /** The compaction handoff summary a note carries, when the engine has one for
    *  the thread. Rendered collapsed: it is the model's own record of the
    *  conversation before it, and it can run to thousands of words. */

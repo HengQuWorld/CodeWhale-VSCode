@@ -1,5 +1,13 @@
 # Change Log
 
+## Unreleased
+
+Everything here is client-side; no engine change is needed for it.
+
+### Improvements
+
+- **A finished turn says when it ended, not only how long it took** — The quiet line under an answer gave the turn's length (`⏱ 3m12s`) and what it spent, so a conversation read as a list of durations with no place on a timeline. The engine's own `TurnRecord.ended_at` was already there — the view simply never drew it — and the line now closes with the local date and clock time (`✓ finished Dec 2, 2026, 2:03 PM`, `✓ 完成于 2026-12-02 14:03`), tooltip "When this turn finished". The stamp is the engine's settled instant, in a live turn and in a transcript rebuilt from history alike, so reopening a conversation shows the same times it did live; a turn the engine never ended on record draws only what is true. Saved-session documents (`GET /v1/sessions/{id}`) carry no per-message time at all, so the Sessions view keeps its current reading until such a session is resumed into a thread.
+
 ## 0.10.6
 
 Everything here is client-side and works on engine **v0.10.2**, the same floor 0.10.5 names. Two of the entries follow engine surfaces newer than that floor: a repository-wide approval rule needs engine **v0.10.3**, and running a stored-template command as a turn needs a build newer than any tagged engine release. On older engines each keeps the behaviour it had before, so nothing in this release requires an engine upgrade.
