@@ -4,6 +4,7 @@ import {
   friendlyToolName,
   toolDetailIsArguments,
   toolOutcomeFacts,
+  toolCardStatusFromItemStatus,
   toolTerminalState,
 } from "./tool-utils";
 import {
@@ -362,6 +363,25 @@ describe("toolTerminalState", () => {
     // invented "failed" here would relabel a call that simply succeeded.
     expect(toolTerminalState("completed")).toBeUndefined();
     expect(toolTerminalState(undefined)).toBeUndefined();
+  });
+});
+
+describe("toolCardStatusFromItemStatus", () => {
+  it("keeps a live call live instead of calling it a failure", () => {
+    // The engine settles an item only when its turn ends, so these two mean
+    // the call has not ended — nothing about it broke.
+    expect(toolCardStatusFromItemStatus("in_progress")).toBe("running");
+    expect(toolCardStatusFromItemStatus("queued")).toBe("pending");
+  });
+
+  it("maps the settled endings the way the engine names them", () => {
+    expect(toolCardStatusFromItemStatus("completed")).toBe("complete");
+    expect(toolCardStatusFromItemStatus("failed")).toBe("error");
+    expect(toolCardStatusFromItemStatus("interrupted")).toBe("error");
+    expect(toolCardStatusFromItemStatus("canceled")).toBe("error");
+    // No recorded status is still an ending the caller cannot vouch for, and
+    // it keeps the pre-fix behaviour rather than inventing a run.
+    expect(toolCardStatusFromItemStatus(undefined)).toBe("error");
   });
 });
 

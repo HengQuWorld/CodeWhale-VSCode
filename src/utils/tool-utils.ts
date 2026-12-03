@@ -166,6 +166,26 @@ export function toolTerminalState(
   return undefined;
 }
 
+/** The card status an item's lifecycle status means.
+ *
+ *  A rebuilt transcript used to read only `completed` and fold everything
+ *  else into `error`, so a call the engine was still running — the ordinary
+ *  shape of a thread the user left running in the background and then
+ *  reopened — was drawn as a failure. The engine only settles a live item
+ *  when its turn ends (`settle_turn_items`, `get_thread_detail`'s terminal
+ *  repair), so `in_progress` at rebuild time means the call is still running,
+ *  not that it broke.
+ *
+ *  `queued` never started, so it stays `pending` rather than claiming a run. */
+export function toolCardStatusFromItemStatus(
+  status: string | null | undefined,
+): "pending" | "running" | "complete" | "error" {
+  if (status === "completed") return "complete";
+  if (status === "in_progress") return "running";
+  if (status === "queued") return "pending";
+  return "error";
+}
+
 /** Process facts the engine records on a call's item metadata. */
 export interface ToolOutcomeFacts {
   /** `Completed` / `TimedOut` / `Killed` / … from the shell tool. */

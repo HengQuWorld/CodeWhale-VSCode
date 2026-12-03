@@ -458,15 +458,16 @@ describe("ChatProvider thread history rendering", () => {
       "assistant-turn-A-s1:turn-A",
       "user-turn-B:-",
     ]);
-    // The running turn's own bubble is the streaming placeholder loadHistory
-    // adopts for it, and it carries no anchor either: a fork naming that turn
-    // would keep an answer that has not been written yet.
-    // The running turn is not a branch point: the answer being written carries
-    // no anchor, and neither does the streaming placeholder loadHistory adopts
-    // for it. A fork naming that turn would keep a half-turn.
+    // The running turn is not a branch point: its segment carries no anchor,
+    // and it stays streaming so the next delta extends the bubble already on
+    // screen. A fork naming that turn would keep an answer that has not been
+    // written yet.
     expect(anchors[5]).toBe("assistant-turn-B:-");
-    expect(anchors).toHaveLength(7);
-    expect(anchors[6]).toMatch(/^assistant-\d+:-$/);
+    // One bubble for the running turn, not a second empty placeholder under
+    // the record it already drew.
+    expect(anchors).toHaveLength(6);
+    const running = provider.messages.find((m) => m.id === "assistant-turn-B");
+    expect(running?.status).toBe("streaming");
   });
 
   it("stamps turn usage onto the final assistant message so reload shows the token chip", async () => {

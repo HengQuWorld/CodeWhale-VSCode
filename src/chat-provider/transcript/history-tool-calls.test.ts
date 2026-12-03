@@ -188,6 +188,59 @@ describe("ChatProvider history tool calls and change cards", () => {
     expect(fc?.diff).toContain("+hello");
   });
 
+  it("draws a file-change record the turn has not settled as running", async () => {
+    // The engine writes a `file_change` item before the call answers and
+    // settles it with the turn, so a rebuild mid-turn finds it `in_progress`.
+    // It is a write still in flight, not a failed one.
+    const detail = {
+      latest_seq: 6,
+      thread: { id: "thread-1", model: "deepseek-v4-pro" },
+      turns: [
+        {
+          id: "turn-1",
+          input_summary: "write a file",
+          created_at: "2026-12-03T08:00:00Z",
+          status: "in_progress",
+          item_ids: ["u1", "t1"],
+        },
+      ],
+      items: [
+        { id: "u1", kind: "user_message", summary: "write a file", detail: "write a file", status: "completed" },
+        {
+          id: "t1",
+          kind: "file_change",
+          summary: "write started",
+          detail: '{"path":"src/new.ts"}',
+          status: "in_progress",
+          metadata: {
+            event: "file.mutation",
+            tool_name: "write",
+            mutation: {
+              diff: [
+                "diff --git a/src/new.ts b/src/new.ts",
+                "--- /dev/null",
+                "+++ b/src/new.ts",
+                "@@ -0,0 +1 @@",
+                "+hello",
+              ].join("\n"),
+              files: [{ path: "src/new.ts", outcome: "created" }],
+              renames: [],
+            },
+          },
+        },
+      ],
+    };
+
+    const { provider } = createProvider(detail);
+    await (provider as any).loadHistory("thread-1");
+
+    const calls = provider.messages.flatMap((message) => message.toolCalls ?? []);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].status).toBe("running");
+    // Its card is listening for the turn's own settlement.
+    expect((provider as any).activeItems.get("t1")).toBeTruthy();
+  });
+
   it("renders apply_patch preflight mutation metadata as a diff card", async () => {
     const detail = {
       latest_seq: 5,
@@ -590,5 +643,134 @@ describe("ChatProvider rebuilds a tool call the engine persisted as one item", (
     expect(calls[0].output).toBe("hello");
     expect(calls[0].status).toBe("complete");
     expect(calls[1].output).toBe("done");
+  });
+
+  it("keeps a call the engine is still running as running after a rebuild", async () => {
+    // The engine settles an item only when its turn ends, so a call that is
+    // `in_progress` at rebuild time is still on the clock. The view used to
+    // draw every non-completed item as a failure, which is what a thread left
+    // running in the background showed when the user switched back to it.
+    const detail = {
+      latest_seq: 7,
+      thread: { id: "thread-1", model: "deepseek-flash" },
+      turns: [
+        {
+          id: "turn-1",
+          input_summary: "run both suites",
+          created_at: "2026-12-03T08:00:00Z",
+          status: "in_progress",
+          item_ids: ["u1", "c1"],
+        },
+      ],
+      items: [
+        {
+          id: "u1",
+          kind: "user_message",
+          summary: "run both suites",
+          detail: "run both suites",
+          status: "completed",
+        },
+        {
+          id: "c1",
+          kind: "command_execution",
+          summary: "bash started",
+          detail: JSON.stringify({ command: "node tests/*.test.js" }),
+          status: "in_progress",
+          metadata: { tool_name: "bash" },
+        },
+      ],
+    };
+
+    const { provider } = createProvider(detail);
+    await (provider as any).loadHistory("thread-1");
+
+    const calls = provider.messages.flatMap((message) => message.toolCalls ?? []);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].status).toBe("running");
+    expect(calls[0].terminalState).toBeUndefined();
+    // The row is registered for the result it has not received yet, so the
+    // turn's own item.completed settles it in place instead of leaving a
+    // permanent spinner.
+        expect((provider as any).activeItems.get("c1")).toBeTruthy();
+
+    (provider as any).handleRuntimeEvent({
+      seq: 8,
+      timestamp: "2026-12-03T08:00:05Z",
+      thread_id: "thread-1",
+      turn_id: "turn-1",
+      item_id: "c1",
+      event: "item.completed",
+      payload: {
+        item: {
+          kind: "command_execution",
+          id: "c1",
+          summary: "all suites passed",
+          detail: "all suites passed",
+          status: "completed",
+        },
+      },
+    });
+
+    expect(calls[0].status).toBe("complete");
+    expect(calls[0].output).toBe("all suites passed");
+  });
+
+  it("draws a queued call as pending, not as a failure", async () => {
+    const detail = {
+      latest_seq: 3,
+      thread: { id: "thread-1", model: "deepseek-flash" },
+      turns: [
+        {
+          id: "turn-1",
+          input_summary: "run it",
+          created_at: "2026-12-03T08:00:00Z",
+          status: "in_progress",
+          item_ids: ["u1", "c1"],
+        },
+      ],
+      items: [
+        {
+          id: "u1",
+          kind: "user_message",
+          summary: "run it",
+          detail: "run it",
+          status: "completed",
+        },
+        {
+          id: "c1",
+          kind: "command_execution",
+          summary: "bash queued",
+          detail: JSON.stringify({ command: "sleep 5" }),
+          status: "queued",
+          metadata: { tool_name: "bash" },
+        },
+      ],
+    };
+
+    const { provider } = createProvider(detail);
+    await (provider as any).loadHistory("thread-1");
+
+    const calls = provider.messages.flatMap((message) => message.toolCalls ?? []);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].status).toBe("pending");
+    expect(calls[0].terminalState).toBeUndefined();
+
+    // The queued call starting is the same call, not a second row.
+    (provider as any).handleRuntimeEvent({
+      seq: 4,
+      timestamp: "2026-12-03T08:00:01Z",
+      thread_id: "thread-1",
+      turn_id: "turn-1",
+      item_id: "c1",
+      event: "item.started",
+      payload: {
+        item: { kind: "command_execution", id: "c1", summary: "bash started" },
+        tool: { id: "call-1", name: "bash", input: { command: "sleep 5" } },
+      },
+    });
+
+    const after = provider.messages.flatMap((message) => message.toolCalls ?? []);
+    expect(after).toHaveLength(1);
+    expect(after[0].status).toBe("running");
   });
 });

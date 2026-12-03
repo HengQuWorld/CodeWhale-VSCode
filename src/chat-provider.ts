@@ -128,6 +128,7 @@ import {
   toolDetailIsArguments,
   toolOutcomeFacts,
   toolTerminalState,
+  toolCardStatusFromItemStatus,
   detectFileChange,
 } from "./utils/tool-utils";
 
@@ -1728,6 +1729,12 @@ export class ChatProvider implements vscode.WebviewViewProvider, SlashCommandCon
           });
         };
 
+        // Keys under which a still-running card listens for its own ending.
+        // Seeded history names a call by its item id; a merged item also
+        // carries the call id in metadata, and either can arrive as
+        // `event.item_id`.
+        const pendingCallKeys = new Map<ToolCallInfo, string[]>();
+
         const flushAssistantSegment = (): void => {
           if (content || thinking || toolCalls.length > 0 || blocks.length > 0) {
             for (const b of blocks) {
@@ -1747,7 +1754,14 @@ export class ChatProvider implements vscode.WebviewViewProvider, SlashCommandCon
               thinking: thinking || undefined,
               toolCalls: toolCalls.length > 0 ? toolCalls : undefined,
               blocks: blocks.length > 0 ? blocks : undefined,
-              status: turn.status === "completed" ? "complete" : "error",
+              // A turn still writing its answer is not an error: the bubble
+              // that holds its cards stays streaming until the engine's own
+              // turn.completed settles it.
+              status: turn.status === "completed"
+                ? "complete"
+                : turnIsRunning
+                  ? "streaming"
+                  : "error",
               timestamp: new Date(turn.ended_at || turn.created_at).getTime(),
             });
 
@@ -1755,6 +1769,26 @@ export class ChatProvider implements vscode.WebviewViewProvider, SlashCommandCon
               // One record per change: the panel lists what each tool call did,
               // so reverting one of them leaves the others reviewable.
               if (tc.fileChange) this.appendFileChange(tc.fileChange);
+            }
+
+            // A call the engine is still running is handed to the live event
+            // path now: the rebuild drew it as "running...", and without this
+            // registration its own item.completed/item.failed envelope would
+            // find no card, leaving the row running for good after the turn
+            // ends instead of settling where it stands.
+            const segment = this.messages[this.messages.length - 1];
+            for (let liveIdx = 0; liveIdx < toolCalls.length; liveIdx++) {
+              const liveCall = toolCalls[liveIdx];
+              if (liveCall.status !== "running" && liveCall.status !== "pending") continue;
+              const entry = {
+                kind: "tool_call",
+                msgId: segment.id,
+                toolCallName: liveCall.name,
+                toolCallIdx: liveIdx,
+              };
+              for (const key of pendingCallKeys.get(liveCall) ?? []) {
+                this.activeItems.set(key, entry);
+              }
             }
           }
           content = "";
@@ -1960,6 +1994,7 @@ export class ChatProvider implements vscode.WebviewViewProvider, SlashCommandCon
                   // not JSON (e.g. plain output) — keep metadata.
                 }
               }
+              const tcStatus = toolCardStatusFromItemStatus(item.status);
               const tc: ToolCallInfo = {
                 name: rawName,
                 // The same label the live path gives the row, so a reloaded
@@ -1967,18 +2002,23 @@ export class ChatProvider implements vscode.WebviewViewProvider, SlashCommandCon
                 displayName: rawName ? friendlyToolName(rawName) : undefined,
                 input: toolInput,
                 output: toolOutput,
-                status: item.status === "completed" ? "complete" : "error",
+                status: tcStatus,
                 // A rebuilt transcript used to fold every non-completed item
-                // into "error", so an interrupted call read as a tool that
-                // broke. The item's own status says which ending it was, and
-                // the terminal result carries the engine's numbers.
-                terminalState: item.status === "completed"
-                  ? undefined
-                  : (toolTerminalState(item.status) ?? "failed"),
+                // into "error", so a call the engine was still running read as
+                // a tool that broke. Only a settled ending has a terminal
+                // state; a live call keeps none and waits for its own result.
+                terminalState: tcStatus === "error"
+                  ? (toolTerminalState(item.status) ?? "failed")
+                  : undefined,
                 ...toolOutcomeFacts(metadata),
                 itemId: typeof metadata.tool_use_id === "string" ? metadata.tool_use_id : item.id,
                 callId: toolCallIdFromMetadata(metadata),
               };
+              if (tc.itemId && tc.itemId !== item.id) {
+                pendingCallKeys.set(tc, [item.id, tc.itemId]);
+              } else {
+                pendingCallKeys.set(tc, [item.id]);
+              }
               // A call the engine settled before it answered keeps its own
               // arguments in `detail`. Drawn as output that would print the
               // command a second time and blame it for the failure, so the
@@ -2055,9 +2095,14 @@ export class ChatProvider implements vscode.WebviewViewProvider, SlashCommandCon
                 displayName: friendlyToolName(fcToolName || "file_change"),
                 input: fcMeta,
                 output: fcOutput,
-                status: item.status === "completed" ? "complete" : "error",
+                // A file tool can be mid-write when the thread is rebuilt: the
+                // engine settles its `file_change` item with the turn, not with
+                // the call, so a live one is still running here.
+                status: toolCardStatusFromItemStatus(item.status),
+                itemId: item.id,
                 fileChange,
               };
+              pendingCallKeys.set(fcTc, [item.id]);
               toolCalls.push(fcTc);
               blocks.push({ type: "tool_call", toolCallIdx: tcIdx2 });
               break;
@@ -2163,7 +2208,13 @@ export class ChatProvider implements vscode.WebviewViewProvider, SlashCommandCon
             id: `assistant-${turn.id}`,
             role: "assistant",
             content: turn.input_summary.slice(0, 100),
-            status: turn.status === "completed" ? "complete" : "error",
+            // A turn whose record exists but whose work has not finished is
+            // still running; only a settled turn can be called failed.
+            status: turn.status === "completed"
+              ? "complete"
+              : turnIsRunning
+                ? "streaming"
+                : "error",
             timestamp: new Date(turn.ended_at || turn.created_at).getTime(),
           });
         }
@@ -2240,7 +2291,16 @@ export class ChatProvider implements vscode.WebviewViewProvider, SlashCommandCon
       const lastTurn = detail.turns[detail.turns.length - 1];
       if (lastTurn && (lastTurn.status === "in_progress" || lastTurn.status === "queued")) {
         this.currentTurnId = lastTurn.id;
-        this.ensureAssistantPlaceholderForExternalTurn(lastTurn.id);
+        // The rebuild already drew this turn's segment when it had any record
+        // to draw — and registered the still-running cards on it for their own
+        // results. A placeholder here would clear those registrations and
+        // append an empty bubble below the cards that are already streaming.
+        // Only a turn with no recorded output yet needs one.
+        const segmentId = `assistant-${lastTurn.id}`;
+        const hasSegment = this.messages.some(
+          (m) => m.role === "assistant" && (m.id === segmentId || m.id.startsWith(`${segmentId}-s`))
+        );
+        if (!hasSegment) this.ensureAssistantPlaceholderForExternalTurn(lastTurn.id);
         this.startPeriodicTaskRefresh();
         this.postMessage({ type: "turnStarted", turnId: lastTurn.id, startedAtMs: turnStartedAtMs(lastTurn) });
       } else {
@@ -10294,6 +10354,21 @@ export class ChatProvider implements vscode.WebviewViewProvider, SlashCommandCon
         };
         const kind = pl.item?.kind;
         if (!kind || !itemId) break;
+
+        // A card rebuilt from history may already stand for this item — a
+        // queued call the rebuild drew as pending. Its start is that same call
+        // beginning, not a second one: settle the existing card instead of
+        // pushing a duplicate row under it.
+        const rebuilt = this.activeItems.get(itemId);
+        if (rebuilt?.toolCallIdx !== undefined) {
+          const holder = this.resolveActiveMessage(rebuilt, lastMsg);
+          const rebuiltCall = holder?.toolCalls?.[rebuilt.toolCallIdx];
+          if (holder && rebuiltCall && rebuiltCall.status === "pending") {
+            rebuiltCall.status = "running";
+            this.postToolCallUpdate(holder.id, rebuilt.toolCallIdx, rebuiltCall);
+          }
+          break;
+        }
 
         this.activeItems.set(itemId, { kind, msgId: lastMsg.id });
 
