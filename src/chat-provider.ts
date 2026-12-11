@@ -66,6 +66,7 @@ import {
   type RecordedEdit,
 } from "./utils/diff-utils";
 import { normalizePath, resolveRecordedFilePath } from "./utils/file-paths";
+import { automationPermissionPatch } from "./utils/automation-edit";
 import { loadInputHistory, pushInputHistory } from "./utils/input-history";
 import {
   DRAFT_QUEUE_KEY,
@@ -5323,17 +5324,22 @@ export class ChatProvider implements vscode.WebviewViewProvider, SlashCommandCon
     }
     try {
       await this.api.ensureReady();
+      // The snapshot this edit started from, so a permission bit is sent only
+      // when its switch actually moved. The engine refuses a patch that names
+      // an elevated permission, judging the request rather than the change —
+      // so resending `allow_shell` on every save would reject an edit that
+      // only moved the time. See `automationPermissionPatch`.
+      const known = this.lastAutomations.find((row) => row.id === edit.id);
       const updated = await this.api.updateAutomation(edit.id, {
         name,
         prompt,
         rrule,
         // The switch is the record's own state, so an unticked box turns
-        // execution off rather than leaving the old permission in place.
-        // `auto_approve` is deliberately not sent: an edit changes what the
-        // schedule does, and widening a record's approval exemption is not
-        // part of that. A record created here already carries what the create
-        // form asked for; one made elsewhere keeps its own posture.
-        allow_shell: edit.allowShell,
+        // execution off rather than leaving the old permission in place. It
+        // travels with `auto_approve`, the pair the create form sets together.
+        // An untouched switch sends neither, and the engine keeps what the
+        // record already carries.
+        ...automationPermissionPatch(edit.allowShell, known),
         ...(edit.revision !== undefined ? { expected_revision: edit.revision } : {}),
       });
       const updatedName = updated?.name || name;
