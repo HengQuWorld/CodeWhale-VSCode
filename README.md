@@ -1,6 +1,6 @@
 # CodeWhale for VS Code — a lightweight GUI frontend for the CodeWhale agent
 
-[![Version](https://img.shields.io/badge/version-0.10.6-blue)](https://github.com/HengQuWorld/CodeWhale-VSCode)
+[![Version](https://img.shields.io/badge/version-0.10.7-blue)](https://github.com/HengQuWorld/CodeWhale-VSCode)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![CI](https://github.com/HengQuWorld/CodeWhale-VSCode/actions/workflows/ci.yml/badge.svg)](https://github.com/HengQuWorld/CodeWhale-VSCode/actions/workflows/ci.yml)
 [![Release](https://github.com/HengQuWorld/CodeWhale-VSCode/actions/workflows/release.yml/badge.svg)](https://github.com/HengQuWorld/CodeWhale-VSCode/actions/workflows/release.yml)
@@ -22,7 +22,7 @@ The split is deliberate: **the agent stays in the engine, the ergonomics stay in
 
 | | |
 |---|---|
-| VSIX size (0.10.6) | ~630 KB |
+| VSIX size (0.10.7) | ~630 KB |
 | Runtime npm dependencies | **none** — webpack inlines the extension's own TypeScript (and `marked` for rendering) |
 | Bundled engine or model | **none** — `codewhale` is a separate native binary |
 | Duplicated agent logic | **none** — the GUI is an adapter over the engine's local runtime API |
@@ -32,9 +32,9 @@ The frontend is a webview. `ChatProvider` runs in the extension host, speaks HTT
 
 Because nothing about the agent is copied into the extension, the engine can ship new capabilities and fixes without a frontend release.
 
-### Engine compatibility for 0.10.6
+### Engine compatibility for 0.10.7
 
-0.10.6 runs on engine **v0.10.2**, the same floor 0.10.5 names, and everything it ships is client-side: Enter parking a message while a turn runs with Ctrl+Enter steering it, memos that can dispatch themselves when the turn ends, an approval that can allow a whole repository, and a cold start that is waited for instead of being killed at ten seconds. Two entries follow an engine surface newer than that floor without requiring it: the repository-wide approval rule — and answering a forced approval under Full Access — needs engine **v0.10.3**, which is where the runtime accepts `remember_scope` and the client claim the decision carries; running a stored-template command as a turn needs a build newer than any tagged engine release (`runtime_expands`). On an older engine each keeps the behaviour it had, so nothing in this release needs an engine upgrade.
+0.10.7 is client-side throughout, and everything it ships works on every tagged engine: the floor stays at **v0.10.2** — that engine already stamps a turn's `ended_at` and serves the automation routes the edit fix uses — and the newest tag, **v0.10.5**, offers nothing this release waits on. The three changes are the closing timestamp a finished answer now carries, a tool call that is still running surviving a transcript rebuild as running instead of failed, and an automation edit that sends only the permission switches it actually moved. No engine upgrade is needed for any of them.
 
 What still needs a Codewhale build newer than any tagged engine release:
 
@@ -140,12 +140,12 @@ npx @vscode/vsce package --no-dependencies
 Then install the generated `.vsix` (`Extensions: Install from VSIX...`), or from a terminal:
 
 ```bash
-code --install-extension ./brotherwhale-vscode-0.10.6.vsix --force
+code --install-extension ./brotherwhale-vscode-0.10.7.vsix --force
 ```
 
 > **Trae CN users:** if `code` is not on your `PATH`, use the bundled CLI:
 > ```bash
-> "/Applications/Trae CN.app/Contents/Resources/app/bin/code" --install-extension ./brotherwhale-vscode-0.10.6.vsix --force
+> "/Applications/Trae CN.app/Contents/Resources/app/bin/code" --install-extension ./brotherwhale-vscode-0.10.7.vsix --force
 > ```
 
 **Option C — Open VSX:** [Open VSX](https://open-vsx.org/extension/hengquworld/brotherwhale-vscode) carries the same builds for editors outside Microsoft's ecosystem — VSCodium, and CodeArts on HarmonyOS PC, whose extension panel has an Open VSX page. Search "CodeWhale" and install; no VSIX to side-load.
@@ -329,7 +329,7 @@ Reloading or closing the extension stops that window's Runtime and interrupts ac
 
 **Installing a VSIX**
 ```bash
-code --install-extension /path/to/brotherwhale-vscode-0.10.6.vsix --force
+code --install-extension /path/to/brotherwhale-vscode-0.10.7.vsix --force
 ```
 
 ## FAQ

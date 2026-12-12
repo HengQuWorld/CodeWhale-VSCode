@@ -1,6 +1,6 @@
 # CodeWhale for VS Code —— CodeWhale 代理的轻量图形前端
 
-[![Version](https://img.shields.io/badge/version-0.10.6-blue)](https://github.com/HengQuWorld/CodeWhale-VSCode)
+[![Version](https://img.shields.io/badge/version-0.10.7-blue)](https://github.com/HengQuWorld/CodeWhale-VSCode)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![CI](https://github.com/HengQuWorld/CodeWhale-VSCode/actions/workflows/ci.yml/badge.svg)](https://github.com/HengQuWorld/CodeWhale-VSCode/actions/workflows/ci.yml)
 [![Release](https://github.com/HengQuWorld/CodeWhale-VSCode/actions/workflows/release.yml/badge.svg)](https://github.com/HengQuWorld/CodeWhale-VSCode/actions/workflows/release.yml)
@@ -22,7 +22,7 @@ CodeWhale for VS Code 是 [CodeWhale](https://github.com/codewhale-hq/Codewhale)
 
 | | |
 |---|---|
-| VSIX 体积（0.10.6） | 约 630 KB |
+| VSIX 体积（0.10.7） | 约 630 KB |
 | 运行时 npm 依赖 | **零** —— 扩展自身的 TypeScript（以及用于渲染的 `marked`）都被 webpack 内联 |
 | 打包的引擎或模型 | **无** —— `codewhale` 是独立的原生二进制 |
 | 重复实现的代理逻辑 | **无** —— GUI 只是引擎本地 runtime API 之上的适配层 |
@@ -32,9 +32,9 @@ CodeWhale for VS Code 是 [CodeWhale](https://github.com/codewhale-hq/Codewhale)
 
 正因为代理的任何一部分都没有被复制进扩展，引擎可以独立发布新能力和修复，而不需要前端跟着发版。
 
-### 0.10.6 的引擎兼容性
+### 0.10.7 的引擎兼容性
 
-0.10.6 运行在引擎 **v0.10.2** 上，与 0.10.5 的底线相同，且本版本全部内容都在客户端侧：回合进行中按 Enter 把消息停入队列、Ctrl+Enter 去引导这一回合，备忘可以在回合结束时自动派发，审批可以一次放行整个仓库，以及冷启动会被等待，而不是在十秒时被杀掉。两项跟随了比这条底线更新的引擎面，但并不要求升级：仓库级审批规则（以及在 Full Access 下回答强制审批）需要引擎 **v0.10.3** —— 那一版起运行时才接受 `remember_scope` 和审批决定所带的客户端声明；把存储模板命令作为一回合运行，则需要比任何已发布引擎 tag 更新的构建（`runtime_expands`）。在更旧的引擎上，这两项各自保持原有行为，因此本版本不需要升级引擎。
+0.10.7 全部内容都在客户端侧，所发布的每一样都在所有已发布引擎上工作：底线（floor）仍停在 **v0.10.2** —— 那一版引擎已经为回合盖上 `ended_at` 时间戳，也提供 automations 修复所用的路由 —— 而最新的 tag **v0.10.5** 没有任何本版在等待的东西。三处变化：完成的回答下方现在写明回合实际结束的时间；从历史重建对话时，仍在运行的工具调用保持 `⟳ running...`，不再被画成 `✕ Failed`；编辑自动化只发送真正改动过的权限开关。这些都不需要升级引擎。
 
 以下仍需要比任何已发布引擎 tag 更新的 Codewhale 构建：
 
@@ -140,12 +140,12 @@ npx @vscode/vsce package --no-dependencies
 然后安装生成的 `.vsix`（`Extensions: Install from VSIX...`），或在终端执行：
 
 ```bash
-code --install-extension ./brotherwhale-vscode-0.10.6.vsix --force
+code --install-extension ./brotherwhale-vscode-0.10.7.vsix --force
 ```
 
 > **Trae CN 用户：** 如果 `code` 不在 `PATH` 中，使用自带的 CLI：
 > ```bash
-> "/Applications/Trae CN.app/Contents/Resources/app/bin/code" --install-extension ./brotherwhale-vscode-0.10.6.vsix --force
+> "/Applications/Trae CN.app/Contents/Resources/app/bin/code" --install-extension ./brotherwhale-vscode-0.10.7.vsix --force
 > ```
 
 **方式 C —— Open VSX：** [Open VSX](https://open-vsx.org/extension/hengquworld/brotherwhale-vscode) 面向微软生态之外的编辑器提供同样的构建 —— VSCodium，以及鸿蒙 PC 上的 CodeArts（扩展面板自带一页 Open VSX）。搜 "CodeWhale" 直接安装，不必手动装 VSIX。
@@ -331,7 +331,7 @@ codewhale serve（引擎 —— 单独安装与升级）
 
 **安装 VSIX**
 ```bash
-code --install-extension /path/to/brotherwhale-vscode-0.10.6.vsix --force
+code --install-extension /path/to/brotherwhale-vscode-0.10.7.vsix --force
 ```
 
 ## FAQ

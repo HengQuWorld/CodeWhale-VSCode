@@ -1,14 +1,20 @@
 # Change Log
 
-## Unreleased
+## 0.10.7
 
-Everything here is client-side; no engine change is needed for it.
+Everything here is client-side. It works on every tagged engine: the floor stays at **v0.10.2**, where 0.10.4, 0.10.5 and 0.10.6 already had it, and the newest tag, **v0.10.5**, offers nothing this release waits on — no engine change is needed.
 
 ### Improvements
 
 - **A finished turn says when it ended, not only how long it took** — The quiet line under an answer gave the turn's length (`⏱ 3m12s`) and what it spent, so a conversation read as a list of durations with no place on a timeline. The engine's own `TurnRecord.ended_at` was already there — the view simply never drew it — and the line now closes with the local date and clock time (`✓ finished Dec 2, 2026, 2:03 PM`, `✓ 完成于 2026-12-02 14:03`), tooltip "When this turn finished". The stamp is the engine's settled instant, in a live turn and in a transcript rebuilt from history alike, so reopening a conversation shows the same times it did live; a turn the engine never ended on record draws only what is true. Saved-session documents (`GET /v1/sessions/{id}`) carry no per-message time at all, so the Sessions view keeps its current reading until such a session is resumed into a thread.
 
+### Upstream TUI PRs
+
+This release does not depend on any of them — everything above runs on today's tagged engines — but the maintainer's engine-side PRs from the same week are all still open: [Codewhale#7764](https://github.com/codewhale-hq/Codewhale/pull/7764) — `feat(session): conversation-scoped session roles`; [Codewhale#7766](https://github.com/codewhale-hq/Codewhale/pull/7766) — `feat(app-server): probe provider model catalogs at startup`; [Codewhale#7767](https://github.com/codewhale-hq/Codewhale/pull/7767) — `feat(config): add a per-route literal_auto switch`. All three were opened 2026-12-11 and remain open, unmerged, with no CI results yet; when they land, engine-side, they are the halves the GUI will follow up on in a later release.
+
 ### Bug Fixes
+
+- **Editing an automation no longer re-sends permissions it did not change** — The edit form re-sent its elevated-permission switches on every save, and the engine judges a request by what it names rather than by what changed, so a save that only moved the schedule could be refused for naming a permission the record already carries. A switch is now sent only when it actually moved; an untouched switch is simply left out and the record keeps what it has, and when there is nothing to compare against the form claims neither switch rather than guessing.
 
 - **A tool call still running is no longer drawn as a failure** — Switching back to a thread left working in the background showed its command card as `✕ Failed` while the command was in fact still on the clock. The engine settles an item only when its turn ends, so a rebuild mid-turn finds the call `in_progress` — and `loadHistory` read only `completed`, folding every other status into `error`. A rebuilt transcript now keeps `in_progress` as `⟳ running...` and `queued` as `pending`, and gives a terminal state only to a call that really ended. The rebuilt row is registered for the result it has not received yet, so the turn's own `item.completed` settles it in place instead of leaving a spinner forever; a queued call starting updates that same row rather than adding a second one. The same correction covers a `file_change` record and an answer bubble that are still in flight, and a running turn's segment no longer gets a second empty placeholder (which also cleared those registrations) appended below it.
 
